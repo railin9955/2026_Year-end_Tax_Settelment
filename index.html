@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>출결 관리</title>
+<meta name="claude:search" content="약 20명 근무자의 출퇴근을 기록하는 출결 관리 웹페이지입니다. 관리자와 근로자로 로그인하며, 근로자는 출근하기·퇴근하기 버튼으로 시각을 기록하고 2027년 1~2월 달력을 월간·주간·일간으로 보며 지각·조퇴·결근·연장근무와 사유, 개별 일정을 입력합니다. 관리자는 근무 현황 탭에서 근로자별 정상·연장 근무시간 막대그래프를 보고 엑셀로 내보냅니다. 아이보리 배경에 검은 글씨와 차분한 녹색 포인트의 근태 관리·출석부 도구입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#faf6eb;--paper:#fffdf7;--ink:#1b1b18;--mut:#6c675b;--line:#e3dccb;--soft:#f3eddd;--off:#f4efe2;--g:#3f7f5c;--gd:#2f6447;--gl:#a9d2b6;--gbg:#e2efe1;--grey:#e1ddd3;--greyink:#8b867a;--warn:#a8492f;--warnbg:#f5e0d6;--lv:#4f6585;--lvbg:#e2e7ee}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,"Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;min-height:40px;border-radius:8px;border:1px solid var(--line);background:var(--paper);padding:0 14px;font-weight:500}
+button:hover{background:var(--soft)}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+input,select{font-size:16px;border:1px solid var(--line);border-radius:8px;background:var(--paper);padding:8px 10px;min-height:40px}
+input:disabled,select:disabled{background:var(--grey);color:var(--greyink)}
+.primary{background:var(--g);color:#fff;border-color:var(--g)}.primary:hover{background:var(--gd)}
+.scroll{overflow-x:auto}
+.chip{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:99px;white-space:nowrap}
+.c-ok{background:var(--gbg);color:var(--gd)}.c-late,.c-early{background:var(--warnbg);color:var(--warn)}.c-abs{background:var(--grey);color:var(--greyink)}.c-leave{background:var(--lvbg);color:var(--lv)}.c-none{color:var(--mut);border:1px dashed var(--line)}.c-ot{background:var(--gd);color:#fff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:6.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6.5em;color:var(--mut);font-size:12.5px;padding-top:8px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<style>
+#login{position:fixed;inset:0;background:var(--bg);z-index:30;display:grid;place-items:center;padding:16px;overflow:auto}
+#login.off{display:none}
+.lcard{width:min(420px,100%);background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:28px;display:grid;gap:14px}
+.lcard h1{margin:0;font:700 32px/1.1 "Noto Sans KR",sans-serif}
+.lcard .co{color:var(--g);font-weight:700;margin:0}
+.lcard label{display:grid;gap:4px;font-size:13.5px;color:var(--mut)}
+.lcard label>*{color:var(--ink)}
+.lcard button{min-height:46px;font-weight:600}
+.lcard label.chk{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:14.5px;cursor:pointer}
+.lcard .chk input{width:20px;height:20px;min-height:0;accent-color:var(--g)}
+#lerr{color:var(--warn);font-size:14px;min-height:1.4em;margin:0}
+.demo{font-size:13px;color:var(--mut);background:var(--soft);border-radius:8px;padding:8px 10px;margin:0}
+</style>
+<div id="login">
+  <form class="lcard" id="lf">
+    <p class="co" id="lco"></p>
+    <h1>출결 관리 로그인</h1>
+    <label id="luw">사용자<select id="lu"></select></label>
+    <label id="lidw" hidden>아이디<input id="lid" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+    <label>비밀번호<input type="password" id="lp" autocomplete="current-password" required></label>
+    <label class="chk"><input type="checkbox" id="lsave">아이디 저장</label>
+    <p id="lerr" role="alert"></p>
+    <button class="primary" type="submit">로그인</button>
+    <p class="demo" id="ldemo">미리보기용 초기 비밀번호 — 관리자 admin1234, 근로자 0000. 로그인 후 '비밀번호 변경'으로 바꿔 주세요.</p>
+  </form>
+</div>
+
+<style>
+header{padding:18px max(3vw,16px) 0;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
+.top label{display:block;font-size:13px;color:var(--mut)}
+#company{font:700 clamp(26px,4vw,40px)/1.1 "Noto Sans KR",sans-serif;background:transparent;border:0;border-bottom:2px solid var(--gl);padding:2px 0;width:min(520px,80vw);border-radius:0}
+#company:focus{border-bottom-color:var(--g);outline:none}
+#company[readonly]{border-bottom-color:transparent}
+.meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}
+.meta .pill{background:var(--soft);padding:4px 10px;border-radius:99px}
+.meta .who{font-weight:600}
+.meta .who b{color:var(--g)}
+.meta button{min-height:34px;font-size:13.5px;padding:0 10px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));margin-top:16px}
+.figs div{padding:8px 12px 12px 0;border-top:2px solid var(--ink)}
+.figs div.acc{border-top-color:var(--g)}
+.figs b{display:block;font:700 clamp(22px,3vw,30px)/1.1 Inter,sans-serif}
+.figs .acc b{color:var(--g)}.figs b.bad{color:var(--warn)}
+.figs small{font-size:13px;color:var(--mut)}
+.figcap{font-size:13px;color:var(--mut);padding-bottom:12px}
+body.worker .figs,body.worker .figcap{display:none}
+body.worker header{padding-bottom:16px}
+.clock{margin-top:16px;background:var(--paper);border:2px solid var(--g);border-radius:14px;padding:14px 18px;display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center}
+.clock .when{flex:1 1 200px}
+.clock .when small{display:block;color:var(--mut);font-size:13.5px}
+#cknow{font:700 clamp(30px,5vw,44px)/1.1 Inter,sans-serif;font-variant-numeric:tabular-nums;color:var(--gd)}
+#ckstat{flex:1 1 200px;font-size:15px}
+#ckstat b{color:var(--gd)}
+#ckstat small{display:block;color:var(--mut);font-size:13px}
+.clock .btns{display:flex;gap:8px;flex-wrap:wrap}
+.clock .btns button{min-height:52px;min-width:120px;font-size:17px;font-weight:700}
+.stamp{display:block;font-size:12px;color:var(--mut)}.stamp.chg{color:var(--warn)}
+.meta .mode{background:var(--gbg);color:var(--gd)}
+</style>
+<header>
+  <div class="top">
+    <div><label for="company">근무 회사명</label><input id="company" aria-label="근무 회사명" autocomplete="off"></div>
+    <div class="meta">
+      <span class="pill">근무시간 08:00 – 17:00 · 휴게 12:00 – 13:00</span>
+      <span class="pill mode" id="mode"></span><span class="who" id="who"></span>
+      <button id="pwbtn">비밀번호 변경</button><button id="logout">로그아웃</button>
+    </div>
+  </div>
+  <div class="clock" id="clock" hidden>
+    <div class="when"><small id="ckdate"></small><div id="cknow">--:--:--</div></div>
+    <div id="ckstat"></div>
+    <div class="btns"><button id="ckin" class="primary">출근하기</button><button id="ckout">퇴근하기</button></div>
+  </div>
+  <div class="figs" id="figs"></div>
+  <div class="figcap" id="figcap"></div>
+</header>
+
+<style>
+#recover{display:none;background:var(--gbg);padding:10px max(3vw,16px);gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--gl)}
+#recover.on{display:flex}
+#recover p{margin:0;flex:1 1 280px;font-weight:500}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px max(3vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
+.tabs{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--paper)}
+.tabs button{border:0;border-radius:0;min-width:64px;background:transparent}
+.tabs button[aria-pressed=true]{background:var(--g);color:#fff}
+.nav{display:flex;gap:6px;align-items:center}
+#label{font:700 20px/1.2 "Noto Sans KR",sans-serif;margin:0 6px;white-space:nowrap}
+.sp{flex:1}
+#savestate{font-size:13.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
+#savestate i{width:9px;height:9px;border-radius:50%;background:var(--g);display:inline-block}
+#savestate.dirty i{background:var(--warn)}
+</style>
+<div id="recover" role="status">
+  <p>저장하지 않고 닫힌 변경 내용을 자동으로 복구했습니다.</p>
+  <button id="recsave" class="primary">복구본 저장</button>
+  <button id="recdrop">마지막 저장본으로 되돌리기</button>
+</div>
+<div class="bar">
+  <div class="tabs" role="group" aria-label="보기 전환">
+    <button id="v-month" data-v="month">월간</button><button id="v-week" data-v="week">주간</button><button id="v-day" data-v="day">일간</button><button id="v-stats" data-v="stats">근무 현황</button>
+  </div>
+  <div class="nav">
+    <button id="prev" aria-label="이전">‹</button><button id="today">오늘</button><button id="next" aria-label="다음">›</button>
+    <h2 id="label"></h2>
+  </div>
+  <div class="sp"></div>
+  <span id="savestate"><i></i><span id="savetxt">저장됨</span></span>
+  <button id="undo" title="Ctrl+Z">되돌리기</button>
+  <button id="xbtn">엑셀 내보내기</button>
+  <button id="save" class="primary">저장</button>
+</div>
+
+<style>
+.wrap{display:grid;grid-template-columns:250px minmax(0,1fr)}
+body.worker .wrap{grid-template-columns:minmax(0,1fr)}
+body.worker aside{display:none}
+aside{border-right:1px solid var(--line);padding:14px 12px;background:var(--soft)}
+aside h3{font-size:13.5px;color:var(--mut);font-weight:600;margin:4px 4px 8px;display:flex;justify-content:space-between}
+#wsearch{width:100%;margin-bottom:8px}
+#wlist{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+#wlist button{width:100%;text-align:left;border:0;background:transparent;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px}
+#wlist button:hover{background:var(--paper)}
+#wlist button[aria-current=true]{background:var(--g);color:#fff}
+#wlist button[aria-current=true] small{color:#e2efe1}
+#wlist small{color:var(--mut);font-size:12.5px}
+.addw{margin-top:10px;width:100%;border-style:dashed}
+.sample{font-size:13px;color:var(--mut);margin:14px 4px 0}
+main{padding:16px max(2vw,14px) 40px}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{border-right:0;border-bottom:1px solid var(--line)}#wlist{display:flex;overflow-x:auto;gap:6px;padding-bottom:4px}#wlist li{flex:none}#wlist button{white-space:nowrap;border:1px solid var(--line);background:var(--paper)}#wlist small{display:none}}
+</style>
+<div class="wrap">
+<aside>
+  <h3><span>근무자</span><span id="wcount"></span></h3>
+  <input id="wsearch" type="search" placeholder="이름·부서 검색" aria-label="근무자 검색">
+  <ul id="wlist"></ul>
+  <button class="addw" id="addw">+ 근무자 추가</button>
+  <p class="sample">회사·근무자·1월 초 출결은 예시 데이터입니다. 이름을 두 번 누르면 수정할 수 있습니다.</p>
+</aside>
+
+<style>
+.hint{font-size:13.5px;color:var(--mut);margin:0 0 10px}
+.month{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line);background:var(--paper)}
+.month .h{font-size:13px;font-weight:600;color:var(--mut);padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--soft)}
+.month .h.sun{color:var(--warn)}
+.cell{min-height:120px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:6px 7px;text-align:left;border-radius:0;border-top:0;border-left:0;background:var(--paper);display:flex;flex-direction:column;gap:4px;align-items:stretch;font-weight:400}
+.cell:hover{background:var(--soft)}
+.cell.out{background:var(--soft);opacity:.45;pointer-events:none}
+.cell.off{background:var(--off)}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--g)}
+.cell.abs{background:var(--grey);color:var(--greyink)}
+.dn{display:flex;justify-content:space-between;gap:4px;font-weight:600;font-size:14px}
+.dn em{font-style:normal;font-size:12px;color:var(--warn);font-weight:500;text-align:right}
+.sun .dn>span,.hol .dn>span{color:var(--warn)}
+.cnt{font-size:12.5px;display:flex;flex-wrap:wrap;gap:3px}
+.pbar{height:5px;border-radius:3px;background:var(--line);overflow:hidden;display:flex;margin-top:auto}
+.pbar i{display:block;height:100%}
+.tm{font-size:13px;font-variant-numeric:tabular-nums}
+.sc{font-size:12.5px;background:var(--lvbg);color:var(--lv);border-radius:5px;padding:1px 6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rs{font-size:12.5px;font-style:italic}
+@media(max-width:600px){.cell{min-height:74px;padding:4px}.cnt .chip{font-size:11px;padding:0 5px}.tm,.sc,.rs{display:none}}
+table{border-collapse:collapse;width:100%;background:var(--paper)}
+th,td{border-bottom:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:middle}
+thead th{font-size:13px;color:var(--mut);font-weight:600;background:var(--soft);white-space:nowrap}
+thead th.off{color:var(--warn)}
+.wk td.nm{position:sticky;left:0;background:var(--paper);z-index:1;white-space:nowrap;font-weight:600}
+.wk td.nm small,.dy td small{display:block;color:var(--mut);font-weight:400;font-size:12.5px}
+.wc{min-width:120px;cursor:pointer;border-left:1px solid var(--line)}
+.wc:hover{background:var(--soft)}
+.wc.off{background:var(--off)}.wc.abs{background:var(--grey);color:var(--greyink)}.wc.out{background:var(--soft);opacity:.4;pointer-events:none}
+.dy tr.abs td{background:var(--grey);color:var(--greyink)}
+.dy input[type=time]{width:120px}
+.dy input[type=text]{width:100%;min-width:140px}
+.dy .hrs{font-size:13px;white-space:nowrap}
+.dy .hrs b{color:var(--gd)}
+.dy .scl{font-size:13px;color:var(--lv)}
+.cards{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:left;display:flex;flex-direction:column;gap:6px;align-items:stretch;font-weight:400;min-height:170px;background:var(--paper)}
+.wk th.sel{background:var(--g);color:#fff}.wc.sel{box-shadow:inset 2px 0 0 var(--g),inset -2px 0 0 var(--g)}.card.sel{box-shadow:0 0 0 2px var(--g)}
+.card.abs{background:var(--grey);color:var(--greyink)}.card.off{background:var(--off)}.card.out{opacity:.4;pointer-events:none}
+@media(max-width:800px){.cards{grid-template-columns:minmax(0,1fr)}.card{min-height:0}}
+</style>
+<style>
+.sctl{display:flex;flex-wrap:wrap;gap:16px;align-items:center;margin-bottom:14px}
+.sctl label{font-size:13.5px;color:var(--mut);display:flex;gap:6px;align-items:center}
+.sctl select{color:var(--ink)}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0;margin-bottom:18px;background:var(--paper);border:1px solid var(--line);border-radius:12px}
+.tot div{padding:14px 16px;border-right:1px solid var(--line)}
+.tot div:last-child{border-right:0}
+.tot b{display:block;font:700 clamp(24px,3vw,34px)/1.1 Inter,"Noto Sans KR",sans-serif}
+.tot .n b{color:var(--g)}.tot .o b{color:var(--gd)}
+.tot small{color:var(--mut);font-size:13px}
+.bars{display:grid;gap:2px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:8px 14px}
+.br{display:grid;grid-template-columns:110px minmax(0,1fr) 260px;gap:14px;align-items:center;padding:7px 0;border-bottom:1px solid var(--soft)}
+.br:last-child{border-bottom:0}
+.bn{font-weight:600}.bn small{display:block;color:var(--mut);font-weight:400;font-size:12.5px}
+.bt{height:22px;background:var(--soft);border-radius:5px;display:flex;overflow:hidden}
+.bt i{display:block;height:100%}
+.bt .n{background:var(--gl)}.bt .o{background:var(--gd)}
+.bv{font-size:13.5px;font-variant-numeric:tabular-nums}
+.bv .n{color:var(--g);font-weight:700}.bv .o{color:var(--gd);font-weight:700}
+.bv small{display:block;color:var(--mut);font-size:12.5px}
+.key{display:flex;gap:16px;font-size:13px;color:var(--mut);margin:0 0 8px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--gl)}
+.key span.o::before{background:var(--gd)}
+@media(max-width:640px){.br{grid-template-columns:minmax(0,1fr)}.br .bn{display:flex;gap:8px;align-items:baseline}.br .bn small{display:inline}}
+</style>
+<main id="main"></main>
+</div>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(540px,94vw);background:var(--paper);color:var(--ink);box-shadow:0 20px 60px rgba(40,30,10,.3)}
+dialog::backdrop{background:rgba(30,26,15,.45)}
+dialog form{padding:20px;display:grid;gap:14px}
+dialog h3{margin:0;font:700 22px/1.2 "Noto Sans KR",sans-serif}
+dialog .sub{color:var(--mut);font-size:13.5px;margin-top:-10px}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg label{border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer;min-height:40px;background:var(--paper)}
+.seg input{position:absolute;opacity:0}
+.seg label:has(input:checked){background:var(--g);color:#fff;border-color:var(--g)}
+.seg label:has(input:focus-visible){outline:3px solid var(--g);outline-offset:2px}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fl{display:grid;gap:4px;font-size:13.5px;color:var(--mut)}
+.fl input,.fl select{color:var(--ink)}
+#ehrs{font-size:14px;background:var(--gbg);border-radius:8px;padding:8px 12px;margin:0}
+#ehrs b{color:var(--gd)}
+.slist{display:grid;gap:6px}
+.si{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;gap:6px}
+.si button{padding:0}
+.acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.acts .l{margin-right:auto}
+.danger{color:var(--warn);border-color:var(--warn)}
+.ferr{color:var(--warn);font-size:14px;margin:0;min-height:1.2em}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:40;max-width:90vw}
+#toast.on{opacity:1}
+</style>
+<dialog id="dlg"><form method="dialog" id="ef">
+  <h3 id="etitle"></h3><div class="sub" id="esub"></div>
+  <div class="seg" role="radiogroup" aria-label="상태">
+    <label><input type="radio" name="es" value="in">출근</label>
+    <label><input type="radio" name="es" value="early">조퇴</label>
+    <label><input type="radio" name="es" value="abs">결근</label>
+    <label><input type="radio" name="es" value="leave">휴가</label>
+    <label><input type="radio" name="es" value="">미입력</label>
+  </div>
+  <div class="row">
+    <label class="fl">출근 시간<input type="time" id="ein"></label>
+    <label class="fl">퇴근 시간<input type="time" id="eout"></label>
+  </div>
+  <p id="ehrs"></p>
+  <label class="fl">조퇴·결근·휴가 사유<input type="text" id="ereason" placeholder="예: 병원 진료, 개인 사유"></label>
+  <div class="fl">개별 일정<div class="slist" id="eslist"></div><button type="button" id="eadd">+ 일정 추가</button></div>
+  <div class="acts"><button type="button" class="l" id="eclear">기록 지우기</button><button type="button" id="ecancel">취소</button><button type="submit" class="primary">적용</button></div>
+</form></dialog>
+
+<dialog id="wdlg"><form method="dialog" id="wf">
+  <h3 id="wtitle">근무자 정보</h3>
+  <div class="row">
+    <label class="fl">성명<input type="text" id="wname" required></label>
+    <label class="fl">부서·직무<input type="text" id="wdept"></label>
+  </div>
+  <div class="row" id="wacct" hidden>
+    <label class="fl">로그인 아이디<input type="text" id="wlogin" autocapitalize="off" spellcheck="false" placeholder="예: kim01 또는 이메일"></label>
+    <label class="fl">초기 비밀번호 (6자 이상)<input type="text" id="wpw" autocomplete="off"></label>
+  </div>
+  <div class="acts"><button type="button" class="l danger" id="wdel">삭제</button><button type="button" id="wreset">비밀번호 초기화</button><button type="button" id="wcancel">취소</button><button type="submit" class="primary">적용</button></div>
+</form></dialog>
+
+<dialog id="xdlg"><form method="dialog" id="xf">
+  <h3>엑셀로 내보내기</h3>
+  <div class="sub" id="xsub"></div>
+  <div class="seg" role="radiogroup" aria-label="기간">
+    <label><input type="radio" name="xr" value="month" checked>보고 있는 달</label>
+    <label><input type="radio" name="xr" value="all">1월~2월 전체</label>
+  </div>
+  <label class="fl" id="xonel" style="display:flex;gap:8px;align-items:center;color:var(--ink)"><input type="checkbox" id="xone" style="min-height:0">선택한 근무자만</label>
+  <div class="acts"><button type="button" id="xcancel">취소</button><button type="submit" class="primary">내려받기</button></div>
+</form></dialog>
+
+<dialog id="pdlg"><form method="dialog" id="pf">
+  <h3>비밀번호 변경</h3>
+  <label class="fl">현재 비밀번호<input type="password" id="p0" autocomplete="current-password" required></label>
+  <label class="fl">새 비밀번호 (6자 이상)<input type="password" id="p1" autocomplete="new-password" required minlength="6"></label>
+  <label class="fl">새 비밀번호 확인<input type="password" id="p2" autocomplete="new-password" required></label>
+  <p class="ferr" id="perr" role="alert"></p>
+  <div class="acts"><button type="button" id="pcancel">취소</button><button type="submit" class="primary">변경</button></div>
+</form></dialog>
+<div id="toast" role="status"></div>
+
+<script>
+/* ── 클라우드(Supabase) 연결 설정 ──────────────────────────────
+   비워 두면 '로컬 미리보기' 모드(이 브라우저에만 저장)로 동작합니다.
+   Supabase 프로젝트의 Settings > API(또는 Data API)에서 복사해 넣으세요.
+   anon(public)/publishable 키는 공개되어도 되는 키입니다.
+   service_role / secret 키는 절대 넣지 마세요. */
+window.ATT_CONFIG={
+  url:'https://ehfmnkwaeqcmgmkzgppb.supabase.co',
+  key:'sb_publishable_vNICy4Z7gaNiQowr9yNhWA_HE7sfkZ2',
+  domain:'hanbit.local' // 아이디만 입력하면 '아이디@이 도메인'으로 로그인
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+{
+const C=window.ATT_CONFIG||{};
+const cloud=!!(C.url&&C.key&&window.supabase);
+const sb=cloud?window.supabase.createClient(C.url,C.key):null;
+const START=new Date(2027,0,1),END=new Date(2027,1,28);
+const HOL={'2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일'};
+const DW=['일','월','화','수','목','금','토'];
+const KS='attendance.saved.v1',KD='attendance.draft.v1',KSESS='attendance.session.v1';
+const NS=480,NE=1020,LS=720,LE=780;
+const $=s=>document.querySelector(s);
+const pad=n=>String(n).padStart(2,'0');
+const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pk=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const addD=(d,n)=>new Date(d.getFullYear(),d.getMonth(),d.getDate()+n);
+const inR=d=>d>=START&&d<=END;
+const isOff=d=>d.getDay()===0||d.getDay()===6||!!HOL[key(d)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const monStart=d=>addD(d,-((d.getDay()+6)%7));
+const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+const toM=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
+const ov=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
+const fh=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h&&r?`${h}시간 ${r}분`:h?`${h}시간`:`${r}분`};
+const fhs=m=>(Math.round(m/6)/10)+'h';
+const W=id=>S.workers.find(w=>w.id===id);
+const emailOf=id=>id.includes('@')?id:`${id}@${C.domain||'hanbit.local'}`;
+const q=async p=>{const{data,error}=await p;if(error)throw error;return data};
+
+const mem={};
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return mem[k]??null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}},del(k){try{localStorage.removeItem(k)}catch(e){delete mem[k]}}};
+const sess={get(){try{return sessionStorage.getItem(KSESS)}catch(e){return mem.s??null}},set(v){try{sessionStorage.setItem(KSESS,v)}catch(e){mem.s=v}},del(){try{sessionStorage.removeItem(KSESS)}catch(e){delete mem.s}}};
+async function hash(s){try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('att|'+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let h=2166136261;for(const c of'att|'+s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return'f'+(h>>>0).toString(16)}}
+const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-100000000000'.replace(/[018]/g,c=>(c^Math.random()*16>>c/4).toString(16));
+
+function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function sample(){
+  const names=['김민준','이서연','박지훈','최수아','정도윤','강하은','조예준','윤지우','장서준','임채원','한시우','오지민','서유진','신동현','권나은','황준서','안소율','송태윤','류다인','전현우'];
+  const dep=['생산','생산','물류','물류','품질','생산','물류','사무','생산','품질','물류','생산','사무','생산','물류','품질','생산','물류','사무','생산'];
+  const workers=names.map((n,i)=>({id:'w'+(i+1),name:n,dept:dep[i]}));
+  const rec={},r=rng(11),pick=a=>a[Math.floor(r()*a.length)];
+  for(let d=new Date(2027,0,4);d<=new Date(2027,0,12);d=addD(d,1)){
+    if(isOff(d))continue;const k=key(d);
+    workers.forEach((w,wi)=>{const x=r(),id=w.id+'|'+k;
+      if(x<.03)rec[id]={s:'abs',reason:pick(['병원 진료','개인 사유','가족 경조사'])};
+      else if(x<.05)rec[id]={s:'leave',reason:'연차'};
+      else if(x<.075)rec[id]={s:'early',in:'08:00',out:pick(['14:00','15:00','15:30']),reason:pick(['병원 진료','자녀 학교 행사','개인 사유'])};
+      else{let i='08:00',o='17:00';const y=r();if(y<.08)i='08:'+pad(5+Math.floor(r()*25));else if(y<.55)i='07:'+pad(40+Math.floor(r()*20));
+        const z=r();if(z<(wi%4===0?.55:.18))o=pick(['18:00','18:30','19:00','19:30','20:00']);else if(z<.4)o='17:'+pad(Math.floor(r()*20));
+        rec[id]={s:'in',in:i,out:o}}
+    })}
+  const sched={'w3|2027-01-13':[{t:'10:00',x:'안전교육'}],'w8|2027-01-15':[{t:'14:00',x:'외근 · 거래처 방문'}],'w1|2027-01-20':[{t:'09:00',x:'건강검진'}],'w12|2027-01-12':[{t:'15:00',x:'설비 점검'}],'w5|2027-01-12':[{t:'13:30',x:'품질 회의'}],'w1|2027-01-08':[{t:'16:00',x:'신규 입사자 교육'}]};
+  return{company:'(주)한빛물류',workers,rec,sched,std:{in:'08:00',out:'17:00'}};
+}
+
+/* 상태 */
+const today0=(()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())})();
+let S,saved=null,base=null,dirty=false,undo=[],recovered=false,busy=false;
+let view='month',cur=inR(today0)?today0:(cloud?new Date(START):new Date(2027,0,12)),selW='all',search='',me=null,meInfo={},stR='month',stSort='total';
+if(!cloud){saved=store.get(KS);const draft=store.get(KD);
+  if(draft&&draft!==saved){S=JSON.parse(draft);dirty=true;recovered=true}else S=saved?JSON.parse(saved):sample()}
+else S={company:'',workers:[],rec:{},sched:{},std:{in:'08:00',out:'17:00'}};
+const isA=()=>me==='admin';
+const can=w=>isA()||w===me;
+const vis=()=>isA()?S.workers:S.workers.filter(w=>w.id===me);
+const dk=()=>cloud?KD+':'+(meInfo.uid||''):KD;
+
+/* 변경분 계산 (클라우드 저장·자동 복구용) */
+function diff(a,b){const ch={rec:{},wup:[],wdel:[],company:null};
+  new Set([a.rec,a.sched,b.rec,b.sched].flatMap(Object.keys)).forEach(k=>{const x=JSON.stringify([a.rec[k]||null,a.sched[k]||null]),y=JSON.stringify([b.rec[k]||null,b.sched[k]||null]);if(x!==y)ch.rec[k]=[b.rec[k]||null,b.sched[k]||null]});
+  const am=new Map(a.workers.map(w=>[w.id,JSON.stringify(w)]));b.workers.forEach(w=>{if(am.get(w.id)!==JSON.stringify(w))ch.wup.push(w)});
+  const bi=new Set(b.workers.map(w=>w.id));a.workers.forEach(w=>{if(!bi.has(w.id))ch.wdel.push(w.id)});
+  if(a.company!==b.company)ch.company=b.company;return ch}
+const isEmpty=ch=>!Object.keys(ch.rec).length&&!ch.wup.length&&!ch.wdel.length&&ch.company==null;
+function applyCh(ch,s){for(const[k,[r,sc]]of Object.entries(ch.rec)){if(r)s.rec[k]=r;else delete s.rec[k];if(sc&&sc.length)s.sched[k]=sc;else delete s.sched[k]}
+  ch.wup.forEach(w=>{const i=s.workers.findIndex(x=>x.id===w.id);if(i<0)s.workers.push(w);else s.workers[i]=w});
+  s.workers=s.workers.filter(w=>!ch.wdel.includes(w.id));if(ch.company!=null)s.company=ch.company}
+
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('on'),3200)};
+let dt;
+function writeDraft(){store.set(dk(),cloud?JSON.stringify(diff(base,S)):JSON.stringify(S))}
+function changed(){dirty=true;clearTimeout(dt);dt=setTimeout(writeDraft,300);paintSave()}
+function snap(){undo.push(JSON.stringify(S));if(undo.length>40)undo.shift()}
+function paintSave(){$('#savestate').classList.toggle('dirty',dirty);if(busy)$('#savetxt').textContent='저장 중…';else if(dirty)$('#savetxt').textContent='저장 안 된 변경 있음'}
+function savedNow(){const n=new Date();dirty=false;$('#savestate').classList.remove('dirty');$('#savetxt').textContent=`저장됨 · ${pad(n.getHours())}:${pad(n.getMinutes())}`;$('#recover').classList.remove('on')}
+async function doSave(){if(busy)return;
+  if(!cloud){const j=JSON.stringify(S);store.set(KS,j);store.del(KD);saved=j;savedNow();toast('저장했습니다.');return}
+  const ch=diff(base,S);if(isEmpty(ch)){store.del(dk());savedNow();return}
+  busy=true;paintSave();
+  try{
+    if(isA()){if(ch.company!=null)await q(sb.from('settings').upsert({id:1,company:S.company}));
+      if(ch.wup.length)await q(sb.from('workers').upsert(ch.wup.map(w=>({id:w.id,email:w.email,name:w.name,dept:w.dept||''}))));
+      if(ch.wdel.length)await q(sb.from('workers').delete().in('id',ch.wdel))}
+    const ups=[],dels=[];
+    for(const[k,[r,sc]]of Object.entries(ch.rec)){const[w,d]=k.split('|');if(ch.wdel.includes(w))continue;
+      if(!r&&!(sc&&sc.length))dels.push([w,d]);else ups.push({worker_id:w,day:d,s:r?.s||null,t_in:r?.in||null,t_out:r?.out||null,reason:r?.reason||null,sched:sc||[]})}
+    if(ups.length)await q(sb.from('records').upsert(ups,{onConflict:'worker_id,day'}));
+    for(const[w,d]of dels)await q(sb.from('records').delete().eq('worker_id',w).eq('day',d));
+    store.del(dk());busy=false;await cloudLoad(false);savedNow();render();toast('서버에 저장했습니다.')}
+  catch(e){busy=false;dirty=true;paintSave();writeDraft();toast('저장 실패: '+(e.message||e)+' — 변경 내용은 이 기기에 보관되어 있습니다.')}}
+function persistAuth(id){if(saved){const o=JSON.parse(saved);o.auth=o.auth||{};o.auth[id]=S.auth[id];saved=JSON.stringify(o);store.set(KS,saved)}else{store.set(KS,JSON.stringify(S));saved=store.get(KS)}if(dirty)store.set(KD,JSON.stringify(S))}
+
+/* 클라우드 불러오기 */
+const kst=x=>x?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(x)):null;
+async function loadRecs(){const b=()=>sb.from('records').select('worker_id,day,s,t_in,t_out,reason,sched'+(hasStamp?',clock_in_at,clock_out_at':'')).gte('day','2027-01-01').lte('day','2027-02-28');
+  try{return await q(b())}catch(e){if(hasStamp){hasStamp=false;return await q(b())}throw e}}
+let hasStamp=true;
+async function cloudLoad(restore=true){
+  const{data:{user}}=await sb.auth.getUser();if(!user)throw new Error('로그인이 필요합니다.');
+  const[st,ws,rc]=await Promise.all([q(sb.from('settings').select('company').eq('id',1).maybeSingle()),q(sb.from('workers').select('id,email,name,dept,role,sort').order('sort').order('name')),loadRecs()]);
+  const mine=ws.find(w=>(w.email||'').toLowerCase()===(user.email||'').toLowerCase());
+  if(!mine)throw new Error('근무자 명단에 등록되지 않은 계정입니다. 관리자에게 문의하세요.');
+  const n={company:st?.company||'',workers:ws.filter(w=>w.role!=='admin').map(w=>({id:w.id,name:w.name,dept:w.dept||'',email:w.email})),rec:{},sched:{},std:{in:'08:00',out:'17:00'}};
+  rc.forEach(r=>{const k=r.worker_id+'|'+r.day;if(r.s){const o={s:r.s};if(r.t_in)o.in=r.t_in;if(r.t_out)o.out=r.t_out;if(r.reason)o.reason=r.reason;if(r.clock_in_at)o.ci=kst(r.clock_in_at);if(r.clock_out_at)o.co=kst(r.clock_out_at);n.rec[k]=o}else if(r.reason)n.rec[k]={s:'',reason:r.reason};if(Array.isArray(r.sched)&&r.sched.length)n.sched[k]=r.sched});
+  base=JSON.parse(JSON.stringify(n));S=n;undo=[];
+  meInfo={uid:user.id,email:user.email,name:mine.name,dept:mine.dept||''};me=mine.role==='admin'?'admin':mine.id;
+  if(restore){const d=store.get(dk());if(d){try{const ch=JSON.parse(d);applyCh(ch,S);if(!isEmpty(diff(base,S))){dirty=true;recovered=true}else store.del(dk())}catch(e){store.del(dk())}}}}
+
+/* 근무시간: 08~17시 중 휴게 1시간 제외 = 정상, 17시 이후 = 연장 */
+function hours(r){if(!r||!(r.s==='in'||r.s==='early'))return{n:0,o:0};const a=toM(r.in),b=toM(r.out);if(a==null||b==null||b<=a)return{n:0,o:0};
+  return{n:ov(a,b,NS,NE)-ov(a,b,LS,LE),o:Math.max(0,b-Math.max(NE,a))}}
+function stat(w,k){const r=S.rec[w+'|'+k];
+  if(!r||!r.s)return{c:'none',t:'미입력',n:0,o:0};if(r.s==='abs')return{c:'abs',t:'결근',n:0,o:0};if(r.s==='leave')return{c:'leave',t:'휴가',n:0,o:0};
+  const L=!!(r.in&&r.in>S.std.in),E=r.s==='early'||!!(r.out&&r.out<S.std.out),h=hours(r);
+  return{c:L?'late':E?'early':'ok',t:L&&E?'지각·조퇴':L?'지각':E?'조퇴':'정상',late:L,early:E,n:h.n,o:h.o}}
+const chip=s=>`<span class="chip c-${s.c}">${s.t}</span>`+(s.o?` <span class="chip c-ot">연장 +${fhs(s.o)}</span>`:'');
+const att=s=>s.c==='ok'||s.c==='late'||s.c==='early';
+function count(k,ws){const o={att:0,late:0,early:0,ot:0,abs:0,leave:0,none:0};ws.forEach(w=>{const s=stat(w.id,k);if(att(s))o.att++;if(s.late)o.late++;if(s.early)o.early++;if(s.o)o.ot++;if(s.c==='abs')o.abs++;if(s.c==='leave')o.leave++;if(s.c==='none')o.none++});return o}
+const scs=(w,k)=>S.sched[w+'|'+k]||[];
+function range(all){return all?[START,END]:[new Date(cur.getFullYear(),cur.getMonth(),1),new Date(cur.getFullYear(),cur.getMonth()+1,0)]}
+function agg(w,from,to){const a={n:0,o:0,days:0,late:0,early:0,abs:0,leave:0,none:0};
+  for(let d=new Date(from);d<=to;d=addD(d,1)){const s=stat(w.id,key(d));a.n+=s.n;a.o+=s.o;if(att(s))a.days++;if(s.late)a.late++;if(s.early)a.early++;if(s.c==='abs')a.abs++;if(s.c==='leave')a.leave++;if(s.c==='none'&&!isOff(d))a.none++}
+  return a}
+
+/* 상단 근태 현황: 관리자만 */
+function renderFigs(){if(!isA()){$('#figs').innerHTML='';$('#figcap').textContent='';return}
+  const k=key(cur),o=count(k,S.workers);
+  const f=[['출근',o.att,'acc'],['지각',o.late,o.late?'bad':''],['조퇴',o.early,o.early?'bad':''],['연장근무',o.ot,'acc'],['결근',o.abs,o.abs?'bad':''],['휴가',o.leave,''],['미입력',o.none,'']];
+  $('#figs').innerHTML=f.map(x=>`<div class="${x[2]==='acc'?'acc':''}"><b class="${x[2]==='bad'?'bad':''}">${x[1]}</b><small>${x[0]}</small></div>`).join('');
+  $('#figcap').textContent=`${md(cur)} (${DW[cur.getDay()]}) 기준 · 전체 ${S.workers.length}명${HOL[k]?' · '+HOL[k]:''}`}
+
+function renderList(){const s=search.trim();const ws=S.workers.filter(w=>!s||w.name.includes(s)||(w.dept||'').includes(s));
+  $('#wcount').textContent=S.workers.length+'명';
+  $('#wlist').innerHTML=`<li><button data-w="all" aria-current="${selW==='all'}">전체 보기<small>${S.workers.length}</small></button></li>`+ws.map(w=>`<li><button data-w="${esc(w.id)}" aria-current="${selW===w.id}">${esc(w.name)}<small>${esc(w.dept)}</small></button></li>`).join('')}
+
+function label(){if(view==='month')return`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
+  if(view==='stats')return stR==='all'?'2027년 1월 – 2월':`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
+  if(view==='week'){const a=monStart(cur);return`${md(a)} – ${md(addD(a,6))}`}
+  return`${md(cur)} (${DW[cur.getDay()]})`}
+
+function oneDay(w,k,d){const s=stat(w,k),r=S.rec[w+'|'+k]||{};let b='';
+  if(s.c!=='none'||!isOff(d))b+=`<div class="cnt">${chip(s)}</div>`;
+  if(r.s==='in'||r.s==='early')b+=`<div class="tm">${esc(r.in||'')} – ${esc(r.out||'')}</div>`;
+  if(r.reason&&r.s!=='in')b+=`<div class="rs">${esc(r.reason)}</div>`;
+  return b+scs(w,k).map(x=>`<div class="sc">${esc(x.t)} ${esc(x.x)}</div>`).join('')}
+
+function monthV(){const y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,1),last=new Date(y,m+1,0);
+  let h=['월','화','수','목','금','토','일'].map(d=>`<div class="h ${d==='일'?'sun':''}">${d}</div>`).join('');
+  for(let d=monStart(first);d<=addD(monStart(last),6);d=addD(d,1)){const k=key(d),om=d.getMonth()!==m||!inR(d);
+    const cls=['cell',om?'out':'',isOff(d)?'off':'',d.getDay()===0?'sun':'',HOL[k]?'hol':'',key(cur)===k?'sel':''];let body='';
+    if(!om){if(selW==='all'){const o=count(k,S.workers),n=S.workers.length||1;
+        if(o.none<S.workers.length){body=`<div class="cnt"><span class="chip c-ok">출근 ${o.att}</span>${o.late?`<span class="chip c-late">지각 ${o.late}</span>`:''}${o.early?`<span class="chip c-early">조퇴 ${o.early}</span>`:''}${o.ot?`<span class="chip c-ot">연장 ${o.ot}</span>`:''}${o.abs?`<span class="chip c-abs">결근 ${o.abs}</span>`:''}${o.leave?`<span class="chip c-leave">휴가 ${o.leave}</span>`:''}</div>
+          <div class="pbar" title="출근 ${o.att}/${n}"><i style="width:${o.att/n*100}%;background:var(--g)"></i><i style="width:${o.abs/n*100}%;background:var(--greyink)"></i><i style="width:${o.leave/n*100}%;background:var(--lv)"></i></div>`}
+        const sc=S.workers.reduce((a,w)=>a+scs(w.id,k).length,0);if(sc)body+=`<div class="sc">일정 ${sc}건</div>`}
+      else{if(stat(selW,k).c==='abs')cls.push('abs');body=oneDay(selW,k,d)}}
+    h+=`<button class="${cls.join(' ')}" data-d="${k}" ${om?'tabindex="-1"':''}><span class="dn"><span>${d.getDate()}</span><em>${esc(HOL[k]||'')}</em></span>${body}</button>`}
+  return`<p class="hint">${selW==='all'?'날짜를 누르면 그날 전체 근무자의 출결을 입력하는 일간 보기로 이동합니다.':(isA()?esc(W(selW).name)+' 님의':'나의')+' 월간 기록입니다. 날짜를 눌러 출결·일정을 편집하세요. 결근일은 회색, 연장근무는 진한 녹색으로 표시됩니다.'}</p><div class="month">${h}</div>`}
+
+function weekV(){const a=monStart(cur),days=[...Array(7)].map((_,i)=>addD(a,i)),sk=key(cur);
+  if(selW!=='all')return`<p class="hint">${isA()?esc(W(selW).name)+' 님의':'나의'} 주간 일정입니다. 카드를 눌러 편집하세요.</p><div class="cards">`+days.map(d=>{const k=key(d),s=stat(selW,k);
+    return`<button class="card ${!inR(d)?'out':''} ${s.c==='abs'?'abs':''} ${isOff(d)?'off':''} ${k===sk?'sel':''}" data-e="${esc(selW)}|${k}"><span class="dn"><span>${DW[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}</span><em>${esc(HOL[k]||'')}</em></span>${oneDay(selW,k,d)}${s.n||s.o?`<div class="tm">정상 ${fh(s.n)}${s.o?' · 연장 '+fh(s.o):''}</div>`:''}</button>`}).join('')+'</div>';
+  const head=`<tr><th>성명</th>${days.map(d=>`<th class="${isOff(d)?'off':''} ${key(d)===sk?'sel':''}">${DW[d.getDay()]} ${d.getMonth()+1}/${d.getDate()}${HOL[key(d)]?' · '+HOL[key(d)]:''}</th>`).join('')}<th>주간 합계</th></tr>`;
+  const rows=S.workers.map(w=>{let tn=0,to=0;const cells=days.map(d=>{const k=key(d),s=stat(w.id,k);tn+=s.n;to+=s.o;
+      return`<td class="wc ${!inR(d)?'out':''} ${isOff(d)?'off':''} ${s.c==='abs'?'abs':''} ${k===sk?'sel':''}" data-e="${esc(w.id)}|${k}" tabindex="0">${oneDay(w.id,k,d)}</td>`}).join('');
+    return`<tr><td class="nm">${esc(w.name)}<small>${esc(w.dept)}</small></td>${cells}<td class="tm">정상 ${fhs(tn)}<br><b style="color:var(--gd)">연장 ${fhs(to)}</b></td></tr>`}).join('');
+  return`<p class="hint">칸을 누르면 해당 근무자의 출결·일정을 편집합니다.</p><div class="scroll"><table class="wk"><thead>${head}</thead><tbody>${rows}</tbody></table></div>`}
+
+function stampTxt(r){if(!r.ci&&!r.co)return'';const chg=(r.ci&&r.ci!==r.in)||(r.co&&r.co!==r.out);
+  return`<span class="stamp ${chg?'chg':''}">버튼 기록 ${esc(r.ci||'—')}–${esc(r.co||'—')}${chg?' · 이후 수정됨':''}</span>`}
+function dayV(){const k=key(cur),ws=selW==='all'?S.workers:[W(selW)];
+  const opt=(v,t,s)=>`<option value="${v}" ${s===v?'selected':''}>${t}</option>`;
+  const rows=ws.map(w=>{const r=S.rec[w.id+'|'+k]||{},s=stat(w.id,k),sc=scs(w.id,k),io=r.s==='in'||r.s==='early',rs=r.s==='abs'||r.s==='leave'||r.s==='early',i=esc(w.id);
+    return`<tr class="${s.c==='abs'?'abs':''}" data-w="${i}"><td><b>${esc(w.name)}</b><small>${esc(w.dept)}</small></td>
+    <td><select data-f="s" aria-label="${esc(w.name)} 상태" id="s-${i}">${opt('','미입력',r.s||'')}${opt('in','출근',r.s)}${opt('early','조퇴',r.s)}${opt('abs','결근',r.s)}${opt('leave','휴가',r.s)}</select><div style="margin-top:3px">${io?chip(s):''}</div></td>
+    <td><input type="time" data-f="in" id="i-${i}" value="${esc(r.in||'')}" ${io?'':'disabled'} aria-label="출근 시간"></td>
+    <td><input type="time" data-f="out" id="o-${i}" value="${esc(r.out||'')}" ${io?'':'disabled'} aria-label="퇴근 시간"></td>
+    <td class="hrs">${io&&(s.n||s.o)?`정상 ${fh(s.n)}${s.o?`<br><b>연장 ${fh(s.o)}</b>`:''}`:'—'}${stampTxt(r)}</td>
+    <td><input type="text" data-f="reason" id="r-${i}" value="${esc(r.reason||'')}" ${rs?'':'disabled'} placeholder="${rs?'사유 입력':'—'}" aria-label="사유"></td>
+    <td><span class="scl">${sc.map(x=>esc((x.t?x.t+' ':'')+x.x)).join('<br>')}</span> <button data-e="${i}|${k}">${sc.length?'편집':'+ 일정'}</button></td></tr>`}).join('');
+  return`<p class="hint">${HOL[k]?esc(HOL[k])+' · ':isOff(cur)?'주말 · ':''}상태를 고르면 바로 반영됩니다. 출근은 08:00 / 17:00이 기본으로 들어가며, 17:00 이후 퇴근 시간은 연장근무로 따로 계산됩니다. 결근 행은 회색으로 비활성화되어 사유만 입력됩니다.</p>
+  <div class="scroll"><table class="dy stack"><thead><tr><th>근무자</th><th>상태</th><th>출근</th><th>퇴근</th><th>근무시간</th><th>사유</th><th>개별 일정</th></tr></thead><tbody>${rows}</tbody></table></div>`}
+
+function statsV(){const[f,t]=range(stR==='all');
+  const data=vis().map(w=>({w,...agg(w,f,t)}));
+  const so={name:(a,b)=>a.w.name.localeCompare(b.w.name,'ko'),total:(a,b)=>(b.n+b.o)-(a.n+a.o),ot:(a,b)=>b.o-a.o}[stSort];data.sort(so);
+  const max=Math.max(...data.map(x=>x.n+x.o),1),tn=data.reduce((a,x)=>a+x.n,0),to=data.reduce((a,x)=>a+x.o,0);
+  const top=[...data].sort((a,b)=>b.o-a.o)[0];
+  const ctl=`<div class="sctl"><label>기간 <select id="stR"><option value="month" ${stR==='month'?'selected':''}>보고 있는 달</option><option value="all" ${stR==='all'?'selected':''}>1월~2월 전체</option></select></label>
+    ${isA()?`<label>정렬 <select id="stSort"><option value="total" ${stSort==='total'?'selected':''}>총 근무시간 많은 순</option><option value="ot" ${stSort==='ot'?'selected':''}>연장근무 많은 순</option><option value="name" ${stSort==='name'?'selected':''}>이름순</option></select></label>`:''}</div>`;
+  const tot=`<div class="tot"><div class="n"><b>${fhs(tn)}</b><small>정상 근무 합계</small></div><div class="o"><b>${fhs(to)}</b><small>연장 근무 합계</small></div>
+    ${isA()?`<div><b>${fhs(data.length?to/data.length:0)}</b><small>1인 평균 연장근무</small></div><div><b>${top&&top.o?esc(top.w.name):'—'}</b><small>연장근무 최다${top&&top.o?' · '+fhs(top.o):''}</small></div>`:`<div><b>${data[0]?data[0].days:0}일</b><small>출근일</small></div>`}</div>`;
+  const bars=data.map(x=>`<div class="br"><div class="bn">${esc(x.w.name)}<small>${esc(x.w.dept)}</small></div>
+    <div class="bt" role="img" aria-label="${esc(x.w.name)} 정상 ${fhs(x.n)}, 연장 ${fhs(x.o)}"><i class="n" style="width:${x.n/max*100}%"></i><i class="o" style="width:${x.o/max*100}%"></i></div>
+    <div class="bv">정상 <span class="n">${fhs(x.n)}</span> · 연장 <span class="o">${fhs(x.o)}</span><small>출근 ${x.days}일 · 지각 ${x.late} · 조퇴 ${x.early} · 결근 ${x.abs} · 휴가 ${x.leave}</small></div></div>`).join('');
+  return ctl+tot+`<p class="key"><span>정상 근무 (08~17시, 휴게 1시간 제외)</span><span class="o">연장 근무 (17시 이후)</span></p><div class="bars">${bars||'<p class="hint">근무자가 없습니다.</p>'}</div>`}
+
+function render(){if(!me)return;if(!isA())selW=me;else if(selW!=='all'&&!W(selW))selW='all';
+  if(!isA()&&!W(me)){$('#main').innerHTML='<p class="hint">근무자 정보를 찾을 수 없습니다.</p>';return}
+  document.body.classList.toggle('worker',!isA());
+  document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
+  renderClock();
+  $('#label').textContent=label();
+  $('#main').innerHTML=view==='month'?monthV():view==='week'?weekV():view==='day'?dayV():statsV();
+  if(isA())renderList();renderFigs();
+  const c=$('#company');c.readOnly=!isA();if(document.activeElement!==c)c.value=S.company;
+  $('#mode').textContent=cloud?'클라우드 연결됨':'로컬 미리보기';
+  $('#who').innerHTML=isA()?`<b>관리자</b> ${esc(meInfo.name&&meInfo.name!=='관리자'?meInfo.name:'')} 로그인`:`<b>${esc(W(me).name)}</b> 님 · ${esc(W(me).dept)}`;
+  paintSave()}
+
+function clamp(d){return d<START?new Date(START):d>END?new Date(END):d}
+function move(n){if(view==='month'||view==='stats')cur=clamp(new Date(cur.getFullYear(),cur.getMonth()+n,1));else if(view==='week'){const a=addD(monStart(cur),7*n);cur=clamp(a<START&&n<0?START:a)}else cur=clamp(addD(cur,n));render()}
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
+$('#today').onclick=()=>{const t=new Date(),d=new Date(t.getFullYear(),t.getMonth(),t.getDate());
+  if(inR(d))cur=d;else{cur=clamp(d);toast(`오늘(${d.getFullYear()}년 ${md(d)})은 달력 기간(2027.1.1~2.28) 밖이라 ${md(cur)}로 이동했습니다.`)}render()};
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
+$('#wlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;selW=b.dataset.w;render()};
+$('#wlist').ondblclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.w!=='all')openW(b.dataset.w)};
+$('#wsearch').oninput=e=>{search=e.target.value;renderList()};
+$('#company').oninput=e=>{if(!isA())return;if(!$('#company').dataset.s){snap();$('#company').dataset.s=1}S.company=e.target.value;changed()};
+$('#company').onblur=()=>delete $('#company').dataset.s;
+
+const main=$('#main');
+main.onclick=e=>{const c=e.target.closest('[data-d]');if(c){cur=pk(c.dataset.d);if(selW==='all'){view='day';render()}else openE(selW,c.dataset.d);return}
+  const x=e.target.closest('[data-e]');if(x){const[w,k]=x.dataset.e.split('|');openE(w,k)}};
+main.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('td[data-e]'))e.target.click()};
+main.onchange=e=>{if(e.target.id==='stR'){stR=e.target.value;render();return}if(e.target.id==='stSort'){stSort=e.target.value;render();return}
+  const f=e.target.dataset.f,tr=e.target.closest('tr[data-w]');if(!f||!tr||!can(tr.dataset.w))return;snap();
+  const id=tr.dataset.w+'|'+key(cur),r={...(S.rec[id]||{})},v=e.target.value;
+  if(f==='s'){r.s=v;if(v==='in'||v==='early'){r.in=r.in||S.std.in;r.out=r.out||(v==='in'?S.std.out:'')}else{delete r.in;delete r.out}if(v===''||v==='in')delete r.reason}else r[f]=v;
+  if(!r.s&&!r.reason)delete S.rec[id];else S.rec[id]=r;changed();
+  const fid=e.target.id;render();const n=document.getElementById(fid);if(n&&f==='s')n.focus()};
+
+/* 편집 대화상자 */
+let ek=null;
+const slRow=(t='',x='')=>`<div class="si"><input type="time" value="${esc(t)}" aria-label="일정 시간"><input type="text" value="${esc(x)}" placeholder="일정 내용" aria-label="일정 내용"><button type="button" aria-label="일정 삭제">×</button></div>`;
+const esV=()=>document.querySelector('input[name=es]:checked')?.value||'';
+function syncE(fill){const v=esV(),io=v==='in'||v==='early';$('#ein').disabled=$('#eout').disabled=!io;$('#ereason').disabled=!(v==='abs'||v==='leave'||v==='early');
+  if(fill&&io){$('#ein').value=$('#ein').value||S.std.in;if(v==='in')$('#eout').value=$('#eout').value||S.std.out}
+  const h=hours({s:v,in:$('#ein').value,out:$('#eout').value});
+  $('#ehrs').innerHTML=io?(h.n||h.o?`정상 근무 <b>${fh(h.n)}</b>${h.o?` · 연장 근무 <b>${fh(h.o)}</b>`:' · 연장 없음'}`:'출근·퇴근 시간을 입력하면 근무시간이 계산됩니다.'):'근무시간 없음'}
+function openE(w,k){if(!can(w)){toast('본인 근태만 수정할 수 있습니다.');return}ek=[w,k];const r=S.rec[w+'|'+k]||{},d=pk(k);
+  $('#etitle').textContent=W(w).name;$('#esub').textContent=`${md(d)} (${DW[d.getDay()]})${HOL[k]?' · '+HOL[k]:''} · ${W(w).dept||''}`;
+  document.querySelectorAll('input[name=es]').forEach(i=>i.checked=i.value===(r.s||''));
+  $('#ein').value=r.in||'';$('#eout').value=r.out||'';$('#ereason').value=r.reason||'';
+  $('#eslist').innerHTML=scs(w,k).map(x=>slRow(x.t,x.x)).join('');syncE(false);$('#dlg').showModal()}
+document.querySelectorAll('input[name=es]').forEach(i=>i.onchange=()=>syncE(true));
+$('#ein').oninput=$('#eout').oninput=()=>syncE(false);
+$('#eadd').onclick=()=>{$('#eslist').insertAdjacentHTML('beforeend',slRow());$('#eslist').lastElementChild.querySelector('input[type=text]').focus()};
+$('#eslist').onclick=e=>{if(e.target.matches('button'))e.target.parentElement.remove()};
+$('#ecancel').onclick=()=>$('#dlg').close();
+$('#eclear').onclick=()=>{snap();const id=ek.join('|');delete S.rec[id];delete S.sched[id];changed();$('#dlg').close();render()};
+$('#ef').onsubmit=e=>{e.preventDefault();snap();const id=ek.join('|'),s=esV(),r={s};
+  if(s==='in'||s==='early'){r.in=$('#ein').value;r.out=$('#eout').value}if(s==='abs'||s==='leave'||s==='early')r.reason=$('#ereason').value.trim();
+  if(s)S.rec[id]=r;else delete S.rec[id];
+  const sl=[...$('#eslist').children].map(n=>({t:n.children[0].value,x:n.children[1].value.trim()})).filter(x=>x.x).sort((a,b)=>a.t.localeCompare(b.t));
+  if(sl.length)S.sched[id]=sl;else delete S.sched[id];changed();$('#dlg').close();render()};
+
+/* 근무자 (관리자 전용) */
+let ew=null;
+function openW(id){if(!isA())return;ew=id;const w=id?W(id):{name:'',dept:''};$('#wtitle').textContent=id?'근무자 정보 수정':'근무자 추가';$('#wname').value=w.name;$('#wdept').value=w.dept||'';
+  $('#wacct').hidden=!(cloud&&!id);$('#wlogin').value='';$('#wpw').value='';
+  $('#wdel').style.display=$('#wreset').style.display=id?'':'none';$('#wdel').textContent='삭제';delete $('#wdel').dataset.c;$('#wdlg').showModal();$('#wname').focus()}
+$('#addw').onclick=()=>openW(null);
+$('#wcancel').onclick=()=>$('#wdlg').close();
+$('#wreset').onclick=async()=>{if(cloud){toast('클라우드 모드에서는 Supabase 대시보드 > Authentication > Users에서 해당 계정의 비밀번호를 재설정하세요.');return}
+  S.auth[ew]=await hash('0000');persistAuth(ew);toast(`${W(ew).name} 님의 비밀번호를 0000으로 초기화했습니다.`)};
+$('#wdel').onclick=()=>{const b=$('#wdel');if(!b.dataset.c){b.dataset.c=1;b.textContent='한 번 더 누르면 삭제';return}
+  snap();S.workers=S.workers.filter(w=>w.id!==ew);for(const m of[S.rec,S.sched])for(const k in m)if(k.startsWith(ew+'|'))delete m[k];if(S.auth)delete S.auth[ew];if(selW===ew)selW='all';changed();$('#wdlg').close();render();
+  toast(cloud?'명단에서 삭제했습니다. 저장을 누르면 반영되며, 로그인 계정은 Supabase 대시보드에서 따로 삭제하세요.':'근무자를 삭제했습니다. 되돌리기로 복구할 수 있습니다.')};
+$('#wf').onsubmit=async e=>{e.preventDefault();const n=$('#wname').value.trim(),dp=$('#wdept').value.trim();if(!n)return;
+  if(ew){snap();const w=W(ew);w.name=n;w.dept=dp;changed();$('#wdlg').close();render();return}
+  if(cloud){const lid=$('#wlogin').value.trim(),pw=$('#wpw').value;
+    if(!lid||pw.length<6){toast('로그인 아이디와 6자 이상의 초기 비밀번호를 입력하세요.');return}
+    const email=emailOf(lid);if(S.workers.some(w=>(w.email||'').toLowerCase()===email.toLowerCase())){toast('이미 명단에 있는 아이디입니다.');return}
+    const tmp=window.supabase.createClient(C.url,C.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'att-signup'}});
+    const{error}=await tmp.auth.signUp({email,password:pw});
+    if(error&&!/already|registered|exists/i.test(error.message)){toast('계정 생성 실패: '+error.message);return}
+    snap();const id=uuid();S.workers.push({id,name:n,dept:dp,email});selW=id;changed();$('#wdlg').close();render();
+    toast(`${n} 님 계정(${lid})을 만들었습니다. 저장을 눌러야 명단에 반영됩니다.`);return}
+  snap();const id='w'+Date.now().toString(36);S.workers.push({id,name:n,dept:dp});S.auth[id]=await hash('0000');selW=id;
+  changed();$('#wdlg').close();render();toast(`${n} 님을 추가했습니다. 초기 비밀번호는 0000입니다.`)};
+main.addEventListener('dblclick',e=>{const t=e.target.closest('td.nm');if(t&&isA()){const w=t.closest('tr').querySelector('[data-e]');if(w)openW(w.dataset.e.split('|')[0])}});
+
+/* 저장·복구·되돌리기 */
+$('#save').onclick=doSave;$('#recsave').onclick=doSave;
+$('#recdrop').onclick=async()=>{store.del(dk());undo=[];
+  if(cloud){try{await cloudLoad(false)}catch(e){toast(e.message);return}}else{const keep=S.auth;S=saved?JSON.parse(saved):sample();S.auth=S.auth||keep}
+  dirty=false;$('#recover').classList.remove('on');$('#savetxt').textContent='저장됨';render();toast('마지막 저장본으로 되돌렸습니다.')};
+function doUndo(){if(!undo.length){toast('되돌릴 작업이 없습니다.');return}const a=S.auth;S=JSON.parse(undo.pop());if(a)S.auth=a;changed();render();toast('한 단계 되돌렸습니다.')}
+$('#undo').onclick=doUndo;
+document.addEventListener('keydown',e=>{if(!me)return;if((e.ctrlKey||e.metaKey)&&e.key==='s'){e.preventDefault();doSave()}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'&&!e.target.matches('input,textarea')){e.preventDefault();doUndo()}});
+window.addEventListener('beforeunload',e=>{if(dirty&&me){writeDraft();e.preventDefault();e.returnValue=''}});
+window.addEventListener('pagehide',()=>{if(dirty&&me)writeDraft()});
+
+/* 출근·퇴근 버튼 (근로자) */
+let ckBusy=false;
+const now0=()=>{const t=new Date();return new Date(t.getFullYear(),t.getMonth(),t.getDate())};
+function renderClock(){const el=$('#clock');if(!me||isA()){el.hidden=true;return}el.hidden=false;
+  const d=now0(),k=key(d),r=S.rec[me+'|'+k]||{},ok=inR(d);
+  $('#ckdate').textContent=`${d.getFullYear()}년 ${md(d)} (${DW[d.getDay()]})${HOL[k]?' · '+HOL[k]:''}`;
+  $('#ckstat').innerHTML=!ok?'출결 기간(2027.1.1 ~ 2.28)에만 출근·퇴근을 기록할 수 있습니다.'
+    :`${r.in?`출근 <b>${esc(r.in)}</b>`:'아직 출근 전입니다'}${r.out?` · 퇴근 <b>${esc(r.out)}</b>`:''}<small>${cloud?'버튼을 누른 순간의 서버 시각으로 기록됩니다.':'미리보기에서는 이 기기 시각으로 기록됩니다.'}</small>`;
+  $('#ckin').disabled=!ok||!!r.in||ckBusy;$('#ckout').disabled=!ok||!r.in||ckBusy;$('#ckout').textContent=r.out?'퇴근 다시 기록':'퇴근하기'}
+function tickClock(){const t=new Date();$('#cknow').textContent=`${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+  if(me&&!isA()&&t.getHours()===0&&t.getMinutes()===0&&t.getSeconds()===0)renderClock()}
+setInterval(tickClock,1000);tickClock();
+async function clock(kind){if(ckBusy)return;ckBusy=true;renderClock();
+  try{let rec;
+    if(cloud)rec=await q(sb.rpc('clock',{kind}));
+    else{const t=new Date(),k=key(now0()),hm=`${pad(t.getHours())}:${pad(t.getMinutes())}`,o=S.rec[me+'|'+k]||{};
+      rec={day:k,t_in:kind==='in'?hm:o.in,t_out:kind==='out'?hm:o.out}}
+    const k=me+'|'+rec.day,o=S.rec[k]||{},n={s:o.s==='early'?'early':'in',in:rec.t_in};if(rec.t_out)n.out=rec.t_out;
+    if(o.s==='early'&&o.reason)n.reason=o.reason;
+    if(cloud){if(kind==='in')n.ci=rec.t_in;else{n.ci=o.ci;n.co=rec.t_out}if(!n.ci)delete n.ci;S.rec[k]=n;base.rec[k]=JSON.parse(JSON.stringify(n));writeDraft();if(isEmpty(diff(base,S))){dirty=false;store.del(dk())}}
+    else{S.rec[k]=n;changed();ckBusy=false;await doSave()}
+    toast(kind==='in'?`출근 ${rec.t_in} 기록했습니다.`:`퇴근 ${rec.t_out} 기록했습니다.`)}
+  catch(e){toast(/function|clock/i.test(e.message||'')&&/not find|does not exist/i.test(e.message||'')?'서버에 출근 기능이 아직 설정되지 않았습니다. supabase_setup.sql의 7번을 실행해 주세요.':(e.message||String(e)))}
+  finally{ckBusy=false;render()}}
+$('#ckin').onclick=()=>clock('in');$('#ckout').onclick=()=>clock('out');
+
+/* 로그인 */
+const KID='attendance.saveid.v1';
+function rememberId(v){if($('#lsave').checked)store.set(KID,v);else store.del(KID)}
+function fillLogin(){$('#lco').textContent=cloud?'':S.company||'';
+  const sv=store.get(KID);$('#lsave').checked=!!sv;if(sv){if(cloud)$('#lid').value=sv;}
+  $('#luw').hidden=cloud;$('#lidw').hidden=!cloud;$('#ldemo').hidden=cloud;$('#lid').required=cloud;
+  if(!cloud)$('#lu').innerHTML='<option value="admin">관리자</option>'+S.workers.map(w=>`<option value="${esc(w.id)}">${esc(w.name)} (${esc(w.dept)})</option>`).join('');
+  if(!cloud&&sv&&[...$('#lu').options].some(o=>o.value===sv))$('#lu').value=sv}
+function enter(){$('#login').classList.add('off');selW=isA()?'all':me;
+  if(recovered){$('#recover').classList.add('on');$('#savestate').classList.add('dirty');$('#savetxt').textContent='복구된 변경 (저장 전)'}render()}
+$('#lf').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';
+  if(cloud){const btn=$('#lf button[type=submit]');btn.disabled=true;
+    try{const{error}=await sb.auth.signInWithPassword({email:emailOf($('#lid').value.trim()),password:$('#lp').value});
+      if(error){const m=error.message||String(error);
+        $('#lerr').textContent=/invalid login credentials/i.test(m)?'아이디 또는 비밀번호가 맞지 않습니다. (Invalid login credentials)'
+          :/email not confirmed/i.test(m)?'이메일 확인이 안 된 계정입니다. (Email not confirmed)'
+          :/api key|apikey|jwt/i.test(m)?'연결 키(key)가 올바르지 않습니다. index.html의 key 값을 확인하세요. ('+m+')'
+          :/fetch|network/i.test(m)?'Supabase 서버에 연결하지 못했습니다. url 값과 인터넷 연결을 확인하세요. ('+m+')'
+          :'로그인 오류: '+m;return}
+      rememberId($('#lid').value.trim());await cloudLoad(true);$('#lp').value='';enter()}
+    catch(err){$('#lerr').textContent=err.message||String(err);await sb.auth.signOut();me=null}
+    finally{btn.disabled=false}return}
+  const id=$('#lu').value,h=await hash($('#lp').value);
+  if(S.auth[id]&&S.auth[id]===h){rememberId(id);$('#lp').value='';me=id;sess.set(id);enter()}else{$('#lerr').textContent='비밀번호가 맞지 않습니다.';$('#lp').select()}};
+$('#logout').onclick=async()=>{if(dirty)writeDraft();if(cloud)await sb.auth.signOut();else sess.del();me=null;meInfo={};recovered=false;dirty=false;
+  $('#recover').classList.remove('on');fillLogin();$('#login').classList.remove('off');(cloud&&!$('#lid').value?$('#lid'):$('#lp')).focus()};
+$('#pwbtn').onclick=()=>{$('#pf').reset();$('#perr').textContent='';$('#pdlg').showModal()};
+$('#pcancel').onclick=()=>$('#pdlg').close();
+$('#pf').onsubmit=async e=>{e.preventDefault();const p0=$('#p0').value,p1=$('#p1').value;
+  if(p1.length<6){$('#perr').textContent='6자 이상 입력하세요.';return}if(p1!==$('#p2').value){$('#perr').textContent='새 비밀번호가 서로 다릅니다.';return}
+  if(cloud){const{error:e1}=await sb.auth.signInWithPassword({email:meInfo.email,password:p0});if(e1){$('#perr').textContent='현재 비밀번호가 맞지 않습니다.';return}
+    const{error}=await sb.auth.updateUser({password:p1});if(error){$('#perr').textContent=error.message;return}}
+  else{if(await hash(p0)!==S.auth[me]){$('#perr').textContent='현재 비밀번호가 맞지 않습니다.';return}S.auth[me]=await hash(p1);persistAuth(me)}
+  $('#pdlg').close();toast('비밀번호를 변경했습니다.')};
+
+/* 엑셀 (관리자: 전체 / 근로자: 본인) */
+$('#xbtn').onclick=()=>{$('#xsub').textContent=isA()?'전체 근무자의 출결 상세와 근무자별 요약(정상·연장 근무시간 포함) 시트를 만듭니다.':'본인의 출결 상세와 요약 시트만 만듭니다.';
+  $('#xonel').style.display=isA()?'flex':'none';$('#xone').disabled=selW==='all';$('#xone').checked=false;$('#xdlg').showModal()};
+$('#xcancel').onclick=()=>$('#xdlg').close();
+$('#xf').onsubmit=e=>{e.preventDefault();$('#xdlg').close();
+  const all=document.querySelector('input[name=xr]:checked').value==='all',[from,to]=range(all);
+  const ws=!isA()?[W(me)]:$('#xone').checked?[W(selW)]:S.workers;
+  const H=m=>Math.round(m/6)/10;
+  const det=[['날짜','요일','구분','성명','부서','상태','출근','퇴근','정상근무(시간)','연장근무(시간)','사유','개별 일정']];
+  const sum=[['성명','부서','출근일','정상근무(시간)','연장근무(시간)','지각','조퇴','결근','휴가','미입력(근무일)']];
+  const rows=[];
+  ws.forEach(w=>{const a=agg(w,from,to);sum.push([w.name,w.dept,a.days,H(a.n),H(a.o),a.late,a.early,a.abs,a.leave,a.none]);
+    for(let d=new Date(from);d<=to;d=addD(d,1)){const k=key(d),r=S.rec[w.id+'|'+k]||{},s=stat(w.id,k),sc=scs(w.id,k),io=r.s==='in'||r.s==='early';
+      if(isOff(d)&&s.c==='none'&&!sc.length)continue;
+      rows.push([k,DW[d.getDay()],HOL[k]||(isOff(d)?'주말':'평일'),w.name,w.dept,s.t+(s.o?' · 연장':''),io?r.in:'',io?r.out:'',io?H(s.n):'',io?H(s.o):'',r.s!=='in'?r.reason||'':'',sc.map(x=>(x.t?x.t+' ':'')+x.x).join(', ')])}});
+  rows.sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]));det.push(...rows);
+  const tn=sum.slice(1).reduce((a,r)=>a+r[3],0),to2=sum.slice(1).reduce((a,r)=>a+r[4],0);sum.push(['합계','',sum.slice(1).reduce((a,r)=>a+r[2],0),Math.round(tn*10)/10,Math.round(to2*10)/10]);
+  const who=isA()?($('#xone').checked?W(selW).name:'전체'):W(me).name;
+  const nm=`${S.company||'회사'}_출결_${who}_${all?'2027년1-2월':cur.getFullYear()+'년'+(cur.getMonth()+1)+'월'}`.replace(/[\\/:*?"<>|]/g,'');
+  try{if(!window.XLSX)throw 0;const wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(det),b=XLSX.utils.aoa_to_sheet(sum);
+    a['!cols']=[10,5,9,9,8,11,7,7,12,12,16,26].map(w=>({wch:w}));b['!cols']=[9,8,7,13,13,6,6,6,6,12].map(w=>({wch:w}));
+    XLSX.utils.book_append_sheet(wb,a,'출결 상세');XLSX.utils.book_append_sheet(wb,b,'근무자별 요약');XLSX.writeFile(wb,nm+'.xlsx');toast('엑셀 파일을 만들었습니다.')}
+  catch(err){try{const csv='﻿'+det.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const l=document.createElement('a');l.href=u;l.download=nm+'.csv';l.click();toast('엑셀 라이브러리를 불러오지 못해 CSV로 내보냈습니다.')}catch(e2){toast('이 미리보기 화면에서는 파일 내려받기가 막혀 있습니다.')}}};
+
+/* 시작 */
+(async()=>{fillLogin();
+  if(C.url&&C.key&&!window.supabase)$('#lerr').textContent='클라우드 연결 라이브러리를 불러오지 못했습니다. 인터넷 연결을 확인하세요.';
+  if(cloud){try{const{data}=await sb.auth.getSession();if(data.session){await cloudLoad(true);enter();return}}catch(e){$('#lerr').textContent=e.message||String(e)}($('#lid').value?$('#lp'):$('#lid')).focus();return}
+  S.auth=S.auth||{};let add=false;
+  if(!S.auth.admin){S.auth.admin=await hash('admin1234');add=true}
+  const d0=await hash('0000');for(const w of S.workers)if(!S.auth[w.id]){S.auth[w.id]=d0;add=true}
+  if(add&&saved){const o=JSON.parse(saved);o.auth={...S.auth,...(o.auth||{})};saved=JSON.stringify(o);store.set(KS,saved)}
+  fillLogin();const s=sess.get();if(s&&(s==='admin'||W(s))){me=s;enter()}else $('#lp').focus()})();
+}
+</script>
+</body>
+</html>
