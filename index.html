@@ -158,6 +158,9 @@ aside h3{font-size:13.5px;color:var(--mut);font-weight:600;margin:4px 4px 8px;di
 #wlist button[aria-current=true]{background:var(--g);color:#fff}
 #wlist button[aria-current=true] small{color:#e2efe1}
 #wlist small{color:var(--mut);font-size:12.5px}
+#wlist li{display:flex;gap:4px;align-items:center}
+#wlist li>button[data-w]{flex:1}
+#wlist .ed{flex:none;width:auto;min-height:34px;padding:0 10px;font-size:13px;border:1px solid var(--line);background:var(--paper)}
 .addw{margin-top:10px;width:100%;border-style:dashed}
 .sample{font-size:13px;color:var(--mut);margin:14px 4px 0}
 main{padding:16px max(2vw,14px) 40px}
@@ -478,7 +481,7 @@ function renderFigs(){if(!isA()){$('#figs').innerHTML='';$('#figcap').textConten
 
 function renderList(){const s=search.trim();const ws=S.workers.filter(w=>!s||w.name.includes(s)||(w.dept||'').includes(s));
   $('#wcount').textContent=S.workers.length+'명';
-  $('#wlist').innerHTML=`<li><button data-w="all" aria-current="${selW==='all'}">전체 보기<small>${S.workers.length}</small></button></li>`+ws.map(w=>`<li><button data-w="${esc(w.id)}" aria-current="${selW===w.id}">${esc(w.name)}<small>${esc(w.dept)}</small></button></li>`).join('')}
+  $('#wlist').innerHTML=`<li><button data-w="all" aria-current="${selW==='all'}">전체 보기<small>${S.workers.length}</small></button></li>`+ws.map(w=>`<li><button data-w="${esc(w.id)}" aria-current="${selW===w.id}">${esc(w.name)}<small>${esc(w.dept)}</small></button>${selW===w.id?`<button class="ed" data-edit="${esc(w.id)}" aria-label="${esc(w.name)} 정보 수정">수정</button>`:''}</li>`).join('')}
 
 function label(){if(view==='month')return`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
   if(view==='stats')return stR==='all'?'2027년 1월 – 2월':`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
@@ -560,7 +563,7 @@ $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
 $('#today').onclick=()=>{const t=new Date(),d=new Date(t.getFullYear(),t.getMonth(),t.getDate());
   if(inR(d))cur=d;else{cur=clamp(d);toast(`오늘(${d.getFullYear()}년 ${md(d)})은 달력 기간(2027.1.1~2.28) 밖이라 ${md(cur)}로 이동했습니다.`)}render()};
 document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{view=b.dataset.v;render()});
-$('#wlist').onclick=e=>{const b=e.target.closest('button');if(!b)return;selW=b.dataset.w;render()};
+$('#wlist').onclick=e=>{const x=e.target.closest('[data-edit]');if(x){openW(x.dataset.edit);return}const b=e.target.closest('button[data-w]');if(!b)return;selW=b.dataset.w;render()};
 $('#wlist').ondblclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.w!=='all')openW(b.dataset.w)};
 $('#wsearch').oninput=e=>{search=e.target.value;renderList()};
 $('#company').oninput=e=>{if(!isA())return;if(!$('#company').dataset.s){snap();$('#company').dataset.s=1}S.company=e.target.value;changed()};
