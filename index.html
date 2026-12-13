@@ -620,9 +620,10 @@ $('#wf').onsubmit=async e=>{e.preventDefault();const n=$('#wname').value.trim(),
     const email=emailOf(lid);if(S.workers.some(w=>(w.email||'').toLowerCase()===email.toLowerCase())){toast('이미 명단에 있는 아이디입니다.');return}
     const tmp=window.supabase.createClient(C.url,C.key,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'att-signup'}});
     const{error}=await tmp.auth.signUp({email,password:pw});
-    if(error&&!/already|registered|exists/i.test(error.message)){toast('계정 생성 실패: '+error.message);return}
+    const off=error&&/signups? not allowed|signup.*disabled/i.test(error.message);
+    if(error&&!off&&!/already|registered|exists/i.test(error.message)){toast('계정 생성 실패: '+error.message);return}
     snap();const id=uuid();S.workers.push({id,name:n,dept:dp,email});selW=id;changed();$('#wdlg').close();render();
-    toast(`${n} 님 계정(${lid})을 만들었습니다. 저장을 눌러야 명단에 반영됩니다.`);return}
+    toast(off?`${n} 님을 명단에 넣었습니다. 저장을 누른 뒤, Supabase 대시보드 Authentication > Users > Add user에서 ${email} 계정을 만들어 주세요(새 가입이 꺼져 있음).`:`${n} 님 계정(${lid})을 만들었습니다. 저장을 눌러야 명단에 반영됩니다.`);return}
   snap();const id='w'+Date.now().toString(36);S.workers.push({id,name:n,dept:dp});S.auth[id]=await hash('0000');selW=id;
   changed();$('#wdlg').close();render();toast(`${n} 님을 추가했습니다. 초기 비밀번호는 0000입니다.`)};
 main.addEventListener('dblclick',e=>{const t=e.target.closest('td.nm');if(t&&isA()){const w=t.closest('tr').querySelector('[data-e]');if(w)openW(w.dataset.e.split('|')[0])}});
