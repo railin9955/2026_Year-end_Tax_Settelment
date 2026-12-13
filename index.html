@@ -119,6 +119,7 @@ body.worker header{padding-bottom:16px}
 .tabs button{border:0;border-radius:0;min-width:64px;background:transparent}
 .tabs button[aria-pressed=true]{background:var(--g);color:#fff}
 .nav{display:flex;gap:6px;align-items:center}
+.nav.noarrows button{display:none}
 #label{font:700 20px/1.2 "Noto Sans KR",sans-serif;margin:0 6px;white-space:nowrap}
 .sp{flex:1}
 #savestate{font-size:13.5px;color:var(--mut);display:flex;align-items:center;gap:6px}
@@ -132,7 +133,7 @@ body.worker header{padding-bottom:16px}
 </div>
 <div class="bar">
   <div class="tabs" role="group" aria-label="보기 전환">
-    <button id="v-month" data-v="month">월간</button><button id="v-week" data-v="week">주간</button><button id="v-day" data-v="day">일간</button><button id="v-stats" data-v="stats">근무 현황</button>
+    <button id="v-month" data-v="month">월간</button><button id="v-week" data-v="week">주간</button><button id="v-day" data-v="day">일간</button><button id="v-stats" data-v="stats">근무 현황</button><button id="v-assign" data-v="assign">추가 업무 배정</button>
   </div>
   <div class="nav">
     <button id="prev" aria-label="이전">‹</button><button id="today">오늘</button><button id="next" aria-label="다음">›</button>
@@ -239,6 +240,13 @@ thead th.off{color:var(--warn)}
 .key{display:flex;gap:16px;font-size:13px;color:var(--mut);margin:0 0 8px}
 .key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--gl)}
 .key span.o::before{background:var(--gd)}
+.asgme{background:var(--paper);border:2px solid var(--g);border-radius:14px;padding:18px 22px;max-width:420px}
+.asgme small{display:block;color:var(--mut);font-size:14px}
+.asgme b{display:block;font:700 clamp(30px,5vw,42px)/1.2 Inter,"Noto Sans KR",sans-serif;color:var(--gd)}
+.asgme b.na{color:var(--mut)}
+.asg input[type=number]{width:110px}
+.asg td{vertical-align:middle}
+.asg .na{color:var(--mut);font-size:13px}
 @media(max-width:640px){.br{grid-template-columns:minmax(0,1fr)}.br .bn{display:flex;gap:8px;align-items:baseline}.br .bn small{display:inline}}
 </style>
 <main id="main"></main>
@@ -295,6 +303,7 @@ dialog .sub{color:var(--mut);font-size:13.5px;margin-top:-10px}
     <label class="fl">성명<input type="text" id="wname" required></label>
     <label class="fl">부서·직무<input type="text" id="wdept"></label>
   </div>
+  <label class="fl" style="display:flex;gap:8px;align-items:flex-start;color:var(--ink);font-size:14.5px"><input type="checkbox" id="wasg" style="min-height:0;width:20px;height:20px;margin-top:2px;accent-color:var(--g)"><span>추가 업무 배정 편집 권한<br><small style="color:var(--mut)">다른 근로자의 배정 인원을 입력·수정·삭제할 수 있어요. 이 근로자 본인은 배정 대상에서 빠집니다.</small></span></label>
   <div class="row" id="wacct" hidden>
     <label class="fl">로그인 아이디<input type="text" id="wlogin" autocapitalize="off" spellcheck="false" placeholder="예: kim01 또는 이메일"></label>
     <label class="fl">초기 비밀번호 (6자 이상)<input type="text" id="wpw" autocomplete="off"></label>
@@ -375,9 +384,9 @@ const uuid=()=>crypto.randomUUID?crypto.randomUUID():'10000000-1000-4000-8000-10
 
 function rng(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function sample(){
-  const names=['김민준','이서연','박지훈','최수아','정도윤','강하은','조예준','윤지우','장서준','임채원','한시우','오지민','서유진','신동현','권나은','황준서','안소율','송태윤','류다인','전현우'];
+  const names=['김민준','이서연','박지훈','최수아','정도윤','강하은','조예준','윤지우','장서준','임채원','한시우','오지민','서유진','신동현','권나은','황준서','안소율','송태윤','류다인','심연희'];
   const dep=['생산','생산','물류','물류','품질','생산','물류','사무','생산','품질','물류','생산','사무','생산','물류','품질','생산','물류','사무','생산'];
-  const workers=names.map((n,i)=>({id:'w'+(i+1),name:n,dept:dep[i]}));
+  const workers=names.map((n,i)=>({id:'w'+(i+1),name:n,dept:dep[i],asg:n==='심연희'}));
   const rec={},r=rng(11),pick=a=>a[Math.floor(r()*a.length)];
   for(let d=new Date(2027,0,4);d<=new Date(2027,0,12);d=addD(d,1)){
     if(isOff(d))continue;const k=key(d);
@@ -390,7 +399,7 @@ function sample(){
         rec[id]={s:'in',in:i,out:o}}
     })}
   const sched={'w3|2027-01-13':[{t:'10:00',x:'안전교육'}],'w8|2027-01-15':[{t:'14:00',x:'외근 · 거래처 방문'}],'w1|2027-01-20':[{t:'09:00',x:'건강검진'}],'w12|2027-01-12':[{t:'15:00',x:'설비 점검'}],'w5|2027-01-12':[{t:'13:30',x:'품질 회의'}],'w1|2027-01-08':[{t:'16:00',x:'신규 입사자 교육'}]};
-  return{company:'현대모비스',workers,rec,sched,std:{in:'08:00',out:'17:00'}};
+  return{company:'현대모비스',workers,rec,sched,asg:{w1:2,w3:1,w8:3,w12:2},std:{in:'08:00',out:'17:00'}};
 }
 
 /* 상태 */
@@ -399,20 +408,23 @@ let S,saved=null,base=null,dirty=false,undo=[],recovered=false,busy=false;
 let view='month',cur=inR(today0)?today0:(cloud?new Date(START):new Date(2027,0,12)),selW='all',search='',me=null,meInfo={},stR='month',stSort='total';
 if(!cloud){saved=store.get(KS);const draft=store.get(KD);
   if(draft&&draft!==saved){S=JSON.parse(draft);dirty=true;recovered=true}else S=saved?JSON.parse(saved):sample()}
-else S={company:'',workers:[],rec:{},sched:{},std:{in:'08:00',out:'17:00'}};
+else S={company:'',workers:[],rec:{},sched:{},asg:{},std:{in:'08:00',out:'17:00'}};
+S.asg=S.asg||{};
 const isA=()=>me==='admin';
 const can=w=>isA()||w===me;
 const vis=()=>isA()?S.workers:S.workers.filter(w=>w.id===me);
 const dk=()=>cloud?KD+':'+(meInfo.uid||''):KD;
 
 /* 변경분 계산 (클라우드 저장·자동 복구용) */
-function diff(a,b){const ch={rec:{},wup:[],wdel:[],company:null};
+function diff(a,b){const ch={rec:{},wup:[],wdel:[],company:null,asg:{}},aa=a.asg||{},ba=b.asg||{};
+  new Set([...Object.keys(aa),...Object.keys(ba)]).forEach(k=>{if((aa[k]??null)!==(ba[k]??null))ch.asg[k]=ba[k]??null});
   new Set([a.rec,a.sched,b.rec,b.sched].flatMap(Object.keys)).forEach(k=>{const x=JSON.stringify([a.rec[k]||null,a.sched[k]||null]),y=JSON.stringify([b.rec[k]||null,b.sched[k]||null]);if(x!==y)ch.rec[k]=[b.rec[k]||null,b.sched[k]||null]});
   const am=new Map(a.workers.map(w=>[w.id,JSON.stringify(w)]));b.workers.forEach(w=>{if(am.get(w.id)!==JSON.stringify(w))ch.wup.push(w)});
   const bi=new Set(b.workers.map(w=>w.id));a.workers.forEach(w=>{if(!bi.has(w.id))ch.wdel.push(w.id)});
   if(a.company!==b.company)ch.company=b.company;return ch}
-const isEmpty=ch=>!Object.keys(ch.rec).length&&!ch.wup.length&&!ch.wdel.length&&ch.company==null;
-function applyCh(ch,s){for(const[k,[r,sc]]of Object.entries(ch.rec)){if(r)s.rec[k]=r;else delete s.rec[k];if(sc&&sc.length)s.sched[k]=sc;else delete s.sched[k]}
+const isEmpty=ch=>!Object.keys(ch.rec).length&&!ch.wup.length&&!ch.wdel.length&&ch.company==null&&!Object.keys(ch.asg||{}).length;
+function applyCh(ch,s){s.asg=s.asg||{};for(const[k,v]of Object.entries(ch.asg||{})){if(v==null)delete s.asg[k];else s.asg[k]=v}
+  for(const[k,[r,sc]]of Object.entries(ch.rec)){if(r)s.rec[k]=r;else delete s.rec[k];if(sc&&sc.length)s.sched[k]=sc;else delete s.sched[k]}
   ch.wup.forEach(w=>{const i=s.workers.findIndex(x=>x.id===w.id);if(i<0)s.workers.push(w);else s.workers[i]=w});
   s.workers=s.workers.filter(w=>!ch.wdel.includes(w.id));if(ch.company!=null)s.company=ch.company}
 
@@ -429,12 +441,17 @@ async function doSave(){if(busy)return;
   busy=true;paintSave();
   try{
     if(isA()){if(ch.company!=null)await q(sb.from('settings').upsert({id:1,company:S.company}));
-      if(ch.wup.length)await q(sb.from('workers').upsert(ch.wup.map(w=>({id:w.id,email:w.email,name:w.name,dept:w.dept||''}))));
+      if(ch.wup.length)await q(sb.from('workers').upsert(ch.wup.map(w=>({id:w.id,email:w.email,name:w.name,dept:w.dept||'',...(hasAsg?{can_assign:!!w.asg}:{})}))));
       if(ch.wdel.length)await q(sb.from('workers').delete().in('id',ch.wdel))}
     const ups=[],dels=[];
     for(const[k,[r,sc]]of Object.entries(ch.rec)){const[w,d]=k.split('|');if(ch.wdel.includes(w))continue;
       if(!r&&!(sc&&sc.length))dels.push([w,d]);else ups.push({worker_id:w,day:d,s:r?.s||null,t_in:r?.in||null,t_out:r?.out||null,reason:r?.reason||null,sched:sc||[]})}
     if(ups.length)await q(sb.from('records').upsert(ups,{onConflict:'worker_id,day'}));
+    const ak=Object.keys(ch.asg).filter(w=>!ch.wdel.includes(w));
+    if(ak.length){if(!hasAsg)throw new Error('서버에 추가 업무 배정 기능이 아직 설정되지 않았습니다. supabase_update_assign.sql을 실행해 주세요.');
+      const au=ak.filter(w=>ch.asg[w]!=null).map(w=>({worker_id:w,people:ch.asg[w]})),ad=ak.filter(w=>ch.asg[w]==null);
+      if(au.length)await q(sb.from('assignments').upsert(au,{onConflict:'worker_id'}));
+      if(ad.length)await q(sb.from('assignments').delete().in('worker_id',ad))}
     for(const[w,d]of dels)await q(sb.from('records').delete().eq('worker_id',w).eq('day',d));
     store.del(dk());busy=false;await cloudLoad(false);savedNow();render();toast('서버에 저장했습니다.')}
   catch(e){busy=false;dirty=true;paintSave();writeDraft();toast('저장 실패: '+(e.message||e)+' — 변경 내용은 이 기기에 보관되어 있습니다.')}}
@@ -444,13 +461,15 @@ function persistAuth(id){if(saved){const o=JSON.parse(saved);o.auth=o.auth||{};o
 const kst=x=>x?new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(x)):null;
 async function loadRecs(){const b=()=>sb.from('records').select('worker_id,day,s,t_in,t_out,reason,sched'+(hasStamp?',clock_in_at,clock_out_at':'')).gte('day','2027-01-01').lte('day','2027-02-12');
   try{return await q(b())}catch(e){if(hasStamp){hasStamp=false;return await q(b())}throw e}}
-let hasStamp=true;
+let hasStamp=true,hasAsg=false;
 async function cloudLoad(restore=true){
   const{data:{user}}=await sb.auth.getUser();if(!user)throw new Error('로그인이 필요합니다.');
-  const[st,ws,rc]=await Promise.all([q(sb.from('settings').select('company').eq('id',1).maybeSingle()),q(sb.from('workers').select('id,email,name,dept,role,sort').order('sort').order('name')),loadRecs()]);
+  const loadW=async()=>{try{const r=await q(sb.from('workers').select('id,email,name,dept,role,sort,can_assign').order('sort').order('name'));hasAsg=true;return r}catch(e){hasAsg=false;return await q(sb.from('workers').select('id,email,name,dept,role,sort').order('sort').order('name'))}};
+  const[st,ws,rc]=await Promise.all([q(sb.from('settings').select('company').eq('id',1).maybeSingle()),loadW(),loadRecs()]);
+  let ar=[];if(hasAsg){try{ar=await q(sb.from('assignments').select('worker_id,people'))}catch(e){hasAsg=false}}
   const mine=ws.find(w=>(w.email||'').toLowerCase()===(user.email||'').toLowerCase());
   if(!mine)throw new Error('근무자 명단에 등록되지 않은 계정입니다. 관리자에게 문의하세요.');
-  const n={company:st?.company||'',workers:ws.filter(w=>w.role!=='admin').map(w=>({id:w.id,name:w.name,dept:w.dept||'',email:w.email})),rec:{},sched:{},std:{in:'08:00',out:'17:00'}};
+  const n={company:st?.company||'',workers:ws.filter(w=>w.role!=='admin').map(w=>({id:w.id,name:w.name,dept:w.dept||'',email:w.email,asg:!!w.can_assign})),rec:{},sched:{},asg:Object.fromEntries(ar.filter(r=>r.people>0).map(r=>[r.worker_id,r.people])),std:{in:'08:00',out:'17:00'}};
   rc.forEach(r=>{const k=r.worker_id+'|'+r.day;if(r.s){const o={s:r.s};if(r.t_in)o.in=r.t_in;if(r.t_out)o.out=r.t_out;if(r.reason)o.reason=r.reason;if(r.clock_in_at)o.ci=kst(r.clock_in_at);if(r.clock_out_at)o.co=kst(r.clock_out_at);n.rec[k]=o}else if(r.reason)n.rec[k]={s:'',reason:r.reason};if(Array.isArray(r.sched)&&r.sched.length)n.sched[k]=r.sched});
   base=JSON.parse(JSON.stringify(n));S=n;undo=[];
   meInfo={uid:user.id,email:user.email,name:mine.name,dept:mine.dept||''};me=mine.role==='admin'?'admin':mine.id;
@@ -484,6 +503,7 @@ function renderList(){const s=search.trim();const ws=S.workers.filter(w=>!s||w.n
   $('#wlist').innerHTML=`<li><button data-w="all" aria-current="${selW==='all'}">전체 보기<small>${S.workers.length}</small></button></li>`+ws.map(w=>`<li><button data-w="${esc(w.id)}" aria-current="${selW===w.id}">${esc(w.name)}<small>${esc(w.dept)}</small></button>${selW===w.id?`<button class="ed" data-edit="${esc(w.id)}" aria-label="${esc(w.name)} 정보 수정">수정</button>`:''}</li>`).join('')}
 
 function label(){if(view==='month')return`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
+  if(view==='assign')return'추가 업무 배정';
   if(view==='stats')return stR==='all'?'2027년 1월 – 2월':`${cur.getFullYear()}년 ${cur.getMonth()+1}월`;
   if(view==='week'){const a=monStart(cur);return`${md(a)} – ${md(addD(a,6))}`}
   return`${md(cur)} (${DW[cur.getDay()]})`}
@@ -544,13 +564,24 @@ function statsV(){const[f,t]=range(stR==='all');
     <div class="bv">정상 <span class="n">${fhs(x.n)}</span> · 연장 <span class="o">${fhs(x.o)}</span><small>출근 ${x.days}일 · 지각 ${x.late}회${x.lm?` (${fl(x.lm)})`:''} · 조퇴 ${x.early} · 결근 ${x.abs} · 휴가 ${x.leave}</small></div></div>`).join('');
   return ctl+tot+`<p class="key"><span>정상 근무 (08~17시, 휴게 1시간 제외 · 지각한 시간은 빠짐)</span><span class="o">연장 근무 (17시 이후, 30분 이상일 때만)</span></p><div class="bars">${bars||'<p class="hint">근무자가 없습니다.</p>'}</div>`}
 
+/* 추가 업무 배정: 편집 = 관리자·배정 권한자, 대상 = 권한 없는 일반 근로자, 조회 = 본인 */
+const canAsg=()=>isA()||!!(W(me)&&W(me).asg);
+function assignV(){S.asg=S.asg||{};
+  if(!canAsg()){const v=S.asg[me];
+    return`<p class="hint">관리자가 나에게 배정한 추가 업무 인원입니다.</p><div class="asgme"><small>나의 추가 업무 배정</small><b class="${v?'':'na'}">${v?v+'명':'해당 없음'}</b></div>`}
+  const ts=S.workers.filter(w=>!w.asg),tot=ts.reduce((a,w)=>a+(S.asg[w.id]||0),0),cnt=ts.filter(w=>S.asg[w.id]).length;
+  return`<p class="hint">근로자별로 추가 업무 배정 인원을 입력한 뒤 저장을 누르세요. 칸을 비우거나 삭제하면 '해당 없음'이 됩니다.${isA()?' 편집 권한은 근무자 수정 창에서 줄 수 있어요.':''}</p>
+  <div class="tot"><div class="n"><b>${tot}명</b><small>배정 인원 합계</small></div><div><b>${cnt}명</b><small>배정된 근로자</small></div><div><b>${ts.length-cnt}명</b><small>해당 없음</small></div></div>
+  <div class="scroll"><table class="asg stack"><thead><tr><th>근로자</th><th>부서</th><th>배정 인원</th><th>삭제</th></tr></thead><tbody>${ts.map(w=>{const v=S.asg[w.id],i=esc(w.id);
+    return`<tr data-w="${i}"><td><b>${esc(w.name)}</b></td><td>${esc(w.dept)}</td><td><input type="number" min="0" max="999" step="1" inputmode="numeric" data-asg id="a-${i}" value="${v??''}" placeholder="해당 없음" aria-label="${esc(w.name)} 배정 인원"> 명</td><td>${v?`<button data-asgdel aria-label="${esc(w.name)} 배정 삭제">삭제</button>`:'<span class="na">해당 없음</span>'}</td></tr>`}).join('')||'<tr><td colspan="4">배정할 근로자가 없습니다.</td></tr>'}</tbody></table></div>`}
 function render(){if(!me)return;if(!isA())selW=me;else if(selW!=='all'&&!W(selW))selW='all';
   if(!isA()&&!W(me)){$('#main').innerHTML='<p class="hint">근무자 정보를 찾을 수 없습니다.</p>';return}
   document.body.classList.toggle('worker',!isA());
+  document.querySelector('.nav').classList.toggle('noarrows',view==='assign');
   document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===view));
   renderClock();
   $('#label').textContent=label();
-  $('#main').innerHTML=view==='month'?monthV():view==='week'?weekV():view==='day'?dayV():statsV();
+  $('#main').innerHTML=view==='month'?monthV():view==='week'?weekV():view==='day'?dayV():view==='assign'?assignV():statsV();
   if(isA())renderList();renderFigs();
   const c=$('#company');c.readOnly=!isA();if(document.activeElement!==c)c.value=S.company;
   $('#mode').textContent=cloud?'클라우드 연결됨':'로컬 미리보기';
@@ -570,10 +601,14 @@ $('#company').oninput=e=>{if(!isA())return;if(!$('#company').dataset.s){snap();$
 $('#company').onblur=()=>delete $('#company').dataset.s;
 
 const main=$('#main');
-main.onclick=e=>{const c=e.target.closest('[data-d]');if(c){cur=pk(c.dataset.d);if(selW==='all'){view='day';render()}else openE(selW,c.dataset.d);return}
+main.onclick=e=>{const ad=e.target.closest('[data-asgdel]');if(ad){if(!canAsg())return;const id=ad.closest('tr').dataset.w;snap();delete S.asg[id];changed();render();toast('배정을 삭제했습니다. 저장을 누르면 반영됩니다.');return}
+  const c=e.target.closest('[data-d]');if(c){cur=pk(c.dataset.d);if(selW==='all'){view='day';render()}else openE(selW,c.dataset.d);return}
   const x=e.target.closest('[data-e]');if(x){const[w,k]=x.dataset.e.split('|');openE(w,k)}};
 main.onkeydown=e=>{if(e.key==='Enter'&&e.target.matches('td[data-e]'))e.target.click()};
-main.onchange=e=>{if(e.target.id==='stR'){stR=e.target.value;render();return}if(e.target.id==='stSort'){stSort=e.target.value;render();return}
+main.onchange=e=>{if(e.target.matches('[data-asg]')){if(!canAsg())return;const id=e.target.closest('tr').dataset.w,raw=e.target.value.trim(),v=parseInt(raw,10);
+    if(raw&&(!Number.isInteger(v)||v<0||v>999||String(v)!==raw)){toast('배정 인원은 0~999 사이의 정수로 입력하세요.');e.target.value=S.asg[id]??'';return}
+    snap();if(!v)delete S.asg[id];else S.asg[id]=v;changed();render();const n=document.getElementById(e.target.id);if(n)n.focus();return}
+  if(e.target.id==='stR'){stR=e.target.value;render();return}if(e.target.id==='stSort'){stSort=e.target.value;render();return}
   const f=e.target.dataset.f,tr=e.target.closest('tr[data-w]');if(!f||!tr||!can(tr.dataset.w))return;snap();
   const id=tr.dataset.w+'|'+key(cur),r={...(S.rec[id]||{})},v=e.target.value;
   if(f==='s'){r.s=v;if(v==='in'||v==='early'){r.in=r.in||S.std.in;r.out=r.out||(v==='in'?S.std.out:'')}else{delete r.in;delete r.out}if(v===''||v==='in')delete r.reason}else r[f]=v;
@@ -608,7 +643,7 @@ $('#ef').onsubmit=e=>{e.preventDefault();snap();const id=ek.join('|'),s=esV(),r=
 /* 근무자 (관리자 전용) */
 let ew=null;
 function openW(id){if(!isA())return;ew=id;const w=id?W(id):{name:'',dept:''};$('#wtitle').textContent=id?'근무자 정보 수정':'근무자 추가';$('#wname').value=w.name;$('#wdept').value=w.dept||'';
-  $('#wacct').hidden=!(cloud&&!id);$('#wlogin').value='';$('#wpw').value='';
+  $('#wacct').hidden=!(cloud&&!id);$('#wasg').checked=!!w.asg;$('#wlogin').value='';$('#wpw').value='';
   $('#wdel').style.display=$('#wreset').style.display=id?'':'none';$('#wdel').textContent='삭제';delete $('#wdel').dataset.c;$('#wdlg').showModal();$('#wname').focus()}
 $('#addw').onclick=()=>openW(null);
 $('#wcancel').onclick=()=>$('#wdlg').close();
@@ -618,7 +653,8 @@ $('#wdel').onclick=()=>{const b=$('#wdel');if(!b.dataset.c){b.dataset.c=1;b.text
   snap();S.workers=S.workers.filter(w=>w.id!==ew);for(const m of[S.rec,S.sched])for(const k in m)if(k.startsWith(ew+'|'))delete m[k];if(S.auth)delete S.auth[ew];if(selW===ew)selW='all';changed();$('#wdlg').close();render();
   toast(cloud?'명단에서 삭제했습니다. 저장을 누르면 반영되며, 로그인 계정은 Supabase 대시보드에서 따로 삭제하세요.':'근무자를 삭제했습니다. 되돌리기로 복구할 수 있습니다.')};
 $('#wf').onsubmit=async e=>{e.preventDefault();const n=$('#wname').value.trim(),dp=$('#wdept').value.trim();if(!n)return;
-  if(ew){snap();const w=W(ew);w.name=n;w.dept=dp;changed();$('#wdlg').close();render();return}
+  const ga=$('#wasg').checked;
+  if(ew){snap();const w=W(ew);w.name=n;w.dept=dp;w.asg=ga;if(ga&&S.asg)delete S.asg[ew];changed();$('#wdlg').close();render();return}
   if(cloud){const lid=$('#wlogin').value.trim(),pw=$('#wpw').value;
     if(!lid||pw.length<6){toast('로그인 아이디와 6자 이상의 초기 비밀번호를 입력하세요.');return}
     const email=emailOf(lid);if(S.workers.some(w=>(w.email||'').toLowerCase()===email.toLowerCase())){toast('이미 명단에 있는 아이디입니다.');return}
@@ -626,9 +662,9 @@ $('#wf').onsubmit=async e=>{e.preventDefault();const n=$('#wname').value.trim(),
     const{error}=await tmp.auth.signUp({email,password:pw});
     const off=error&&/signups? not allowed|signup.*disabled/i.test(error.message);
     if(error&&!off&&!/already|registered|exists/i.test(error.message)){toast('계정 생성 실패: '+error.message);return}
-    snap();const id=uuid();S.workers.push({id,name:n,dept:dp,email});selW=id;changed();$('#wdlg').close();render();
+    snap();const id=uuid();S.workers.push({id,name:n,dept:dp,email,asg:ga});selW=id;changed();$('#wdlg').close();render();
     toast(off?`${n} 님을 명단에 넣었습니다. 저장을 누른 뒤, Supabase 대시보드 Authentication > Users > Add user에서 ${email} 계정을 만들어 주세요(새 가입이 꺼져 있음).`:`${n} 님 계정(${lid})을 만들었습니다. 저장을 눌러야 명단에 반영됩니다.`);return}
-  snap();const id='w'+Date.now().toString(36);S.workers.push({id,name:n,dept:dp});S.auth[id]=await hash('0000');selW=id;
+  snap();const id='w'+Date.now().toString(36);S.workers.push({id,name:n,dept:dp,asg:ga});S.auth[id]=await hash('0000');selW=id;
   changed();$('#wdlg').close();render();toast(`${n} 님을 추가했습니다. 초기 비밀번호는 0000입니다.`)};
 main.addEventListener('dblclick',e=>{const t=e.target.closest('td.nm');if(t&&isA()){const w=t.closest('tr').querySelector('[data-e]');if(w)openW(w.dataset.e.split('|')[0])}});
 
@@ -652,7 +688,7 @@ function renderClock(){const el=$('#clock');if(!me||isA()){el.hidden=true;return
   $('#ckdate').textContent=`${d.getFullYear()}년 ${md(d)} (${DW[d.getDay()]})${HOL[k]?' · '+HOL[k]:''}`;
   $('#ckstat').innerHTML=!ok?'출결 기간(2027.1.1 ~ 2.12)에만 출근·퇴근을 기록할 수 있습니다.'
     :`${r.in?`출근 <b>${esc(r.in)}</b>`:'아직 출근 전입니다'}${r.out?` · 퇴근 <b>${esc(r.out)}</b>`:''}<small>${cloud?'버튼을 누른 순간의 서버 시각으로 기록됩니다.':'미리보기에서는 이 기기 시각으로 기록됩니다.'}</small>`;
-  $('#ckin').disabled=!ok||!!r.in||ckBusy;$('#ckout').disabled=!ok||!r.in||ckBusy;$('#ckout').textContent=r.out?'퇴근 다시 기록':'퇴근하기'}
+  $('#ckin').disabled=!ok||!!r.in||ckBusy;$('#ckout').disabled=!ok||!r.in||!!r.out||ckBusy}
 function tickClock(){const t=new Date();$('#cknow').textContent=`${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
   if(me&&!isA()&&t.getHours()===0&&t.getMinutes()===0&&t.getSeconds()===0)renderClock()}
 setInterval(tickClock,1000);tickClock();
@@ -660,6 +696,7 @@ async function clock(kind){if(ckBusy)return;ckBusy=true;renderClock();
   try{let rec;
     if(cloud)rec=await q(sb.rpc('clock',{kind}));
     else{const t=new Date(),k=key(now0()),hm=`${pad(t.getHours())}:${pad(t.getMinutes())}`,o=S.rec[me+'|'+k]||{};
+      if(kind==='in'&&o.in)throw new Error(`이미 출근 기록이 있습니다 (${o.in}).`);if(kind==='out'&&o.out)throw new Error(`이미 퇴근 기록이 있습니다 (${o.out}).`);
       rec={day:k,t_in:kind==='in'?hm:o.in,t_out:kind==='out'?hm:o.out}}
     const k=me+'|'+rec.day,o=S.rec[k]||{},n={s:o.s==='early'?'early':'in',in:rec.t_in};if(rec.t_out)n.out=rec.t_out;
     if(o.s==='early'&&o.reason)n.reason=o.reason;
@@ -771,11 +808,11 @@ $('#xbtn').onclick=()=>{$('#xsub').textContent=isA()?'근로자를 세로로, �
 $('#xcancel').onclick=()=>$('#xdlg').close();
 function buildXlsx(all,ws){const[from,to]=range(all),days=[];
   for(let d=new Date(from);d<=to;d=addD(d,1))days.push(d);
-  const SUMH=['출근일','정상근무','연장근무','지각(회)','지각시간','조퇴','결근','휴가'];
+  const SUMH=['출근일','정상근무','연장근무','추가 업무 배정','지각(회)','지각시간','조퇴','결근','휴가'];
   const head=[{v:'성명',s:1},...days.map(d=>({v:`${d.getMonth()+1}/${d.getDate()}(${DW[d.getDay()]})${HOL[key(d)]?'\n'+HOL[key(d)]:''}`,s:1})),...SUMH.map(v=>({v,s:1}))];
-  const rows=[head],tot=[0,0,0,0,0,0,0,0],fmt=[null,ft,ft,null,fl,null,null,null];
-  const show=(v,i)=>fmt[i]?(v?fmt[i](v):(i===4?'':ft(0))):v;
-  ws.forEach(w=>{const a=agg(w,from,to),sv=[a.days,a.n,a.o,a.late,a.lm,a.early,a.abs,a.leave];sv.forEach((v,i)=>tot[i]+=v);
+  const rows=[head],tot=[0,0,0,0,0,0,0,0,0],asgF=v=>v?v+'명':'해당 없음',fmt=[null,ft,ft,asgF,null,fl,null,null,null];
+  const show=(v,i)=>fmt[i]?(v||fmt[i]===asgF?fmt[i](v):(fmt[i]===fl?'':ft(0))):v;
+  ws.forEach(w=>{const a=agg(w,from,to),sv=[a.days,a.n,a.o,w.asg?0:((S.asg||{})[w.id]||0),a.late,a.lm,a.early,a.abs,a.leave];sv.forEach((v,i)=>tot[i]+=v);
     rows.push([{v:w.name,s:2},...days.map(d=>{const[v,s]=xlCell(w,d);return{v,s}}),...sv.map((v,i)=>({v:show(v,i),s:7}))])});
   if(ws.length>1){rows.push([{v:'출근 인원',s:2},...days.map(d=>{const n=ws.filter(w=>att(stat(w.id,key(d)))).length;return{v:n||'',s:8}}),...tot.map((v,i)=>({v:show(v,i),s:8}))])}
   rows.push([]);
