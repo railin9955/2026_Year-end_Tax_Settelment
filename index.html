@@ -60,7 +60,11 @@ input:disabled,select:disabled{background:var(--grey);color:var(--greyink)}
 </div>
 
 <style>
-header{padding:18px max(3vw,16px) 0;border-bottom:1px solid var(--line)}
+header{padding:12px max(3vw,16px) 0;border-bottom:1px solid var(--line)}
+.nowbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 16px;font-size:14px;color:var(--mut);padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+#nowt b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:15px}
+#wx b{color:var(--gd);font-size:15px}
+#wx a{color:var(--mut);font-size:12px;margin-left:6px}
 .top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:flex-end;justify-content:space-between}
 .top label{display:block;font-size:13px;color:var(--mut)}
 #company{font:700 clamp(26px,4vw,40px)/1.1 "Noto Sans KR",sans-serif;background:transparent;border:0;border-bottom:2px solid var(--gl);padding:2px 0;width:min(520px,80vw);border-radius:0}
@@ -93,6 +97,7 @@ body.worker header{padding-bottom:16px}
 .meta .mode{background:var(--gbg);color:var(--gd)}
 </style>
 <header>
+  <div class="nowbar"><span id="nowt"></span><span id="wx">날씨 불러오는 중…</span></div>
   <div class="top">
     <div><label for="company">근무 회사명</label><input id="company" aria-label="근무 회사명" autocomplete="off"></div>
     <div class="meta">
@@ -341,7 +346,8 @@ dialog .sub{color:var(--mut);font-size:13.5px;margin-top:-10px}
 window.ATT_CONFIG={
   url:'https://ehfmnkwaeqcmgmkzgppb.supabase.co',
   key:'sb_publishable_vNICy4Z7gaNiQowr9yNhWA_HE7sfkZ2',
-  domain:'hanbit.local' // 아이디만 입력하면 '아이디@이 도메인'으로 로그인
+  domain:'hanbit.local', // 아이디만 입력하면 '아이디@이 도메인'으로 로그인
+  weather:{name:'서울 역삼동',lat:37.5006,lon:127.0365} // 상단 날씨 기준 위치
 };
 </script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -690,6 +696,7 @@ function renderClock(){const el=$('#clock');if(!me||isA()){el.hidden=true;return
     :`${r.in?`출근 <b>${esc(r.in)}</b>`:'아직 출근 전입니다'}${r.out?` · 퇴근 <b>${esc(r.out)}</b>`:''}<small>${cloud?'버튼을 누른 순간의 서버 시각으로 기록됩니다.':'미리보기에서는 이 기기 시각으로 기록됩니다.'}</small>`;
   $('#ckin').disabled=!ok||!!r.in||ckBusy;$('#ckout').disabled=!ok||!r.in||!!r.out||ckBusy}
 function tickClock(){const t=new Date();$('#cknow').textContent=`${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
+  $('#nowt').innerHTML=`${t.getFullYear()}년 ${t.getMonth()+1}월 ${t.getDate()}일 (${DW[t.getDay()]}) <b>${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}</b>`;
   if(me&&!isA()&&t.getHours()===0&&t.getMinutes()===0&&t.getSeconds()===0)renderClock()}
 setInterval(tickClock,1000);tickClock();
 async function clock(kind){if(ckBusy)return;ckBusy=true;renderClock();
@@ -706,6 +713,26 @@ async function clock(kind){if(ckBusy)return;ckBusy=true;renderClock();
   catch(e){toast(/function|clock/i.test(e.message||'')&&/not find|does not exist/i.test(e.message||'')?'서버에 출근 기능이 아직 설정되지 않았습니다. supabase_setup.sql의 7번을 실행해 주세요.':(e.message||String(e)))}
   finally{ckBusy=false;render()}}
 $('#ckin').onclick=()=>clock('in');$('#ckout').onclick=()=>clock('out');
+
+/* 상단 날씨: 노르웨이 기상청(MET Norway) 무료 API, CC BY 4.0 — 응답의 Expires 시각까지 이 기기에 보관 */
+const WX=Object.assign({name:'서울 역삼동',lat:37.5006,lon:127.0365},C.weather||{}),KW='attendance.weather.v1';
+function wxText(code){const c=String(code||'').replace(/_(day|night|polartwilight)$/,'');
+  const M={clearsky:'맑음',fair:'대체로 맑음',partlycloudy:'구름 조금',cloudy:'흐림',fog:'안개'};if(M[c])return M[c];
+  const lv=c.startsWith('heavy')?'강한 ':c.startsWith('light')?'약한 ':'';
+  if(c.includes('thunder'))return'뇌우';if(c.includes('rainshowers'))return lv+'소나기';if(c.includes('sleet'))return lv+'진눈깨비';
+  if(c.includes('snow'))return lv+'눈';if(c.includes('rain'))return lv+'비';return''}
+function paintWx(d){try{const ts=d.properties.timeseries,now=Date.now();let p=ts[0];for(const x of ts){if(Date.parse(x.time)<=now)p=x;else break}
+    const t=p.data.instant.details.air_temperature,sym=(p.data.next_1_hours||p.data.next_6_hours||{}).summary?.symbol_code;
+    $('#wx').innerHTML=`${esc(WX.name)} <b>${esc(wxText(sym))} ${Math.round(t)}°C</b><a href="https://www.met.no/en/free-meteorological-data/Licensing-and-crediting" target="_blank" rel="noopener">날씨 정보: MET Norway</a>`}
+  catch(e){$('#wx').textContent='날씨 정보를 표시할 수 없습니다'}}
+async function loadWx(){let c=null;try{c=JSON.parse(store.get(KW)||'null')}catch(e){}
+  const same=c&&c.lat===WX.lat&&c.lon===WX.lon;if(same)paintWx(c.d);if(same&&Date.now()<c.exp)return;
+  try{const r=await fetch(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${(+WX.lat).toFixed(4)}&lon=${(+WX.lon).toFixed(4)}`);
+    if(!r.ok)throw new Error(r.status);const d=await r.json(),ex=Date.parse(r.headers.get('Expires')||'');
+    const exp=Math.max(Date.now()+10*60e3,isNaN(ex)?Date.now()+30*60e3:ex);
+    store.set(KW,JSON.stringify({lat:WX.lat,lon:WX.lon,exp,d}));paintWx(d)}
+  catch(e){if(!same)$('#wx').textContent='날씨 정보를 불러오지 못했습니다'}}
+loadWx();setInterval(loadWx,10*60e3);
 
 /* 로그인 */
 const KID='attendance.saveid.v1';
