@@ -333,7 +333,6 @@ window.ATT_CONFIG={
   domain:'hanbit.local' // 아이디만 입력하면 '아이디@이 도메인'으로 로그인
 };
 </script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script>
 {
@@ -344,7 +343,7 @@ const START=new Date(2027,0,1),END=new Date(2027,1,28);
 const HOL={'2027-01-01':'신정','2027-02-06':'설날 연휴','2027-02-07':'설날','2027-02-08':'설날 연휴','2027-02-09':'대체공휴일'};
 const DW=['일','월','화','수','목','금','토'];
 const KS='attendance.saved.v1',KD='attendance.draft.v1',KSESS='attendance.session.v1';
-const NS=480,NE=1020,LS=720,LE=780;
+const NS=480,NE=1020,LS=720,LE=780,OTMIN=30; /* 연장근무는 실제 30분 이상일 때만 인정 */
 const $=s=>document.querySelector(s);
 const pad=n=>String(n).padStart(2,'0');
 const key=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
@@ -357,8 +356,11 @@ const monStart=d=>addD(d,-((d.getDay()+6)%7));
 const md=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
 const toM=t=>{if(!t)return null;const[h,m]=t.split(':').map(Number);return h*60+m};
 const ov=(a,b,c,d)=>Math.max(0,Math.min(b,d)-Math.max(a,c));
-const fh=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h&&r?`${h}시간 ${r}분`:h?`${h}시간`:`${r}분`};
-const fhs=m=>(Math.round(m/6)/10)+'h';
+/* 근무시간 표기: 10분 단위, 끝자리 5분 이하 버림·5분 초과 올림 → n시간 nn분 */
+const r10=m=>{m=Math.max(0,Math.round(m||0));const q=Math.floor(m/10)*10;return m-q>5?q+10:q};
+const ft=m=>{m=r10(m);return`${Math.floor(m/60)}시간 ${pad(m%60)}분`};
+const fh=ft,fhs=ft;
+const fl=m=>m<60?`${m}분`:`${Math.floor(m/60)}시간${m%60?` ${m%60}분`:''}`;
 const W=id=>S.workers.find(w=>w.id===id);
 const emailOf=id=>id.includes('@')?id:`${id}@${C.domain||'hanbit.local'}`;
 const q=async p=>{const{data,error}=await p;if(error)throw error;return data};
@@ -457,15 +459,15 @@ function hours(r){if(!r||!(r.s==='in'||r.s==='early'))return{n:0,o:0};const a=to
   return{n:ov(a,b,NS,NE)-ov(a,b,LS,LE),o:Math.max(0,b-Math.max(NE,a))}}
 function stat(w,k){const r=S.rec[w+'|'+k];
   if(!r||!r.s)return{c:'none',t:'미입력',n:0,o:0};if(r.s==='abs')return{c:'abs',t:'결근',n:0,o:0};if(r.s==='leave')return{c:'leave',t:'휴가',n:0,o:0};
-  const L=!!(r.in&&r.in>S.std.in),E=r.s==='early'||!!(r.out&&r.out<S.std.out),h=hours(r);
-  return{c:L?'late':E?'early':'ok',t:L&&E?'지각·조퇴':L?'지각':E?'조퇴':'정상',late:L,early:E,n:h.n,o:h.o}}
-const chip=s=>`<span class="chip c-${s.c}">${s.t}</span>`+(s.o?` <span class="chip c-ot">연장 +${fhs(s.o)}</span>`:'');
+  const L=!!(r.in&&r.in>S.std.in),E=r.s==='early'||!!(r.out&&r.out<S.std.out),h=hours(r),lm=L?toM(r.in)-toM(S.std.in):0;
+  return{c:L?'late':E?'early':'ok',t:L&&E?`지각 ${fl(lm)}·조퇴`:L?`지각 ${fl(lm)}`:E?'조퇴':'정상',late:L,early:E,lm,n:r10(h.n),o:h.o>=OTMIN?r10(h.o):0}}
+const chip=s=>`<span class="chip c-${s.c}">${s.t}</span>`+(s.o?` <span class="chip c-ot">연장 +${ft(s.o)}</span>`:'');
 const att=s=>s.c==='ok'||s.c==='late'||s.c==='early';
 function count(k,ws){const o={att:0,late:0,early:0,ot:0,abs:0,leave:0,none:0};ws.forEach(w=>{const s=stat(w.id,k);if(att(s))o.att++;if(s.late)o.late++;if(s.early)o.early++;if(s.o)o.ot++;if(s.c==='abs')o.abs++;if(s.c==='leave')o.leave++;if(s.c==='none')o.none++});return o}
 const scs=(w,k)=>S.sched[w+'|'+k]||[];
 function range(all){return all?[START,END]:[new Date(cur.getFullYear(),cur.getMonth(),1),new Date(cur.getFullYear(),cur.getMonth()+1,0)]}
-function agg(w,from,to){const a={n:0,o:0,days:0,late:0,early:0,abs:0,leave:0,none:0};
-  for(let d=new Date(from);d<=to;d=addD(d,1)){const s=stat(w.id,key(d));a.n+=s.n;a.o+=s.o;if(att(s))a.days++;if(s.late)a.late++;if(s.early)a.early++;if(s.c==='abs')a.abs++;if(s.c==='leave')a.leave++;if(s.c==='none'&&!isOff(d))a.none++}
+function agg(w,from,to){const a={n:0,o:0,days:0,late:0,lm:0,early:0,abs:0,leave:0,none:0};
+  for(let d=new Date(from);d<=to;d=addD(d,1)){const s=stat(w.id,key(d));a.n+=s.n;a.o+=s.o;if(att(s))a.days++;if(s.late){a.late++;a.lm+=s.lm}if(s.early)a.early++;if(s.c==='abs')a.abs++;if(s.c==='leave')a.leave++;if(s.c==='none'&&!isOff(d))a.none++}
   return a}
 
 /* 상단 근태 현황: 관리자만 */
@@ -523,7 +525,7 @@ function dayV(){const k=key(cur),ws=selW==='all'?S.workers:[W(selW)];
     <td class="hrs">${io&&(s.n||s.o)?`정상 ${fh(s.n)}${s.o?`<br><b>연장 ${fh(s.o)}</b>`:''}`:'—'}${stampTxt(r)}</td>
     <td><input type="text" data-f="reason" id="r-${i}" value="${esc(r.reason||'')}" ${rs?'':'disabled'} placeholder="${rs?'사유 입력':'—'}" aria-label="사유"></td>
     <td><span class="scl">${sc.map(x=>esc((x.t?x.t+' ':'')+x.x)).join('<br>')}</span> <button data-e="${i}|${k}">${sc.length?'편집':'+ 일정'}</button></td></tr>`}).join('');
-  return`<p class="hint">${HOL[k]?esc(HOL[k])+' · ':isOff(cur)?'주말 · ':''}상태를 고르면 바로 반영됩니다. 출근은 08:00 / 17:00이 기본으로 들어가며, 17:00 이후 퇴근 시간은 연장근무로 따로 계산됩니다. 결근 행은 회색으로 비활성화되어 사유만 입력됩니다.</p>
+  return`<p class="hint">${HOL[k]?esc(HOL[k])+' · ':isOff(cur)?'주말 · ':''}상태를 고르면 바로 반영됩니다. 출근은 08:00 / 17:00이 기본으로 들어가며, 17:00 이후 30분 이상 일한 시간은 연장근무로 따로 계산됩니다. 결근 행은 회색으로 비활성화되어 사유만 입력됩니다.</p>
   <div class="scroll"><table class="dy stack"><thead><tr><th>근무자</th><th>상태</th><th>출근</th><th>퇴근</th><th>근무시간</th><th>사유</th><th>개별 일정</th></tr></thead><tbody>${rows}</tbody></table></div>`}
 
 function statsV(){const[f,t]=range(stR==='all');
@@ -537,8 +539,8 @@ function statsV(){const[f,t]=range(stR==='all');
     ${isA()?`<div><b>${fhs(data.length?to/data.length:0)}</b><small>1인 평균 연장근무</small></div><div><b>${top&&top.o?esc(top.w.name):'—'}</b><small>연장근무 최다${top&&top.o?' · '+fhs(top.o):''}</small></div>`:`<div><b>${data[0]?data[0].days:0}일</b><small>출근일</small></div>`}</div>`;
   const bars=data.map(x=>`<div class="br"><div class="bn">${esc(x.w.name)}<small>${esc(x.w.dept)}</small></div>
     <div class="bt" role="img" aria-label="${esc(x.w.name)} 정상 ${fhs(x.n)}, 연장 ${fhs(x.o)}"><i class="n" style="width:${x.n/max*100}%"></i><i class="o" style="width:${x.o/max*100}%"></i></div>
-    <div class="bv">정상 <span class="n">${fhs(x.n)}</span> · 연장 <span class="o">${fhs(x.o)}</span><small>출근 ${x.days}일 · 지각 ${x.late} · 조퇴 ${x.early} · 결근 ${x.abs} · 휴가 ${x.leave}</small></div></div>`).join('');
-  return ctl+tot+`<p class="key"><span>정상 근무 (08~17시, 휴게 1시간 제외)</span><span class="o">연장 근무 (17시 이후)</span></p><div class="bars">${bars||'<p class="hint">근무자가 없습니다.</p>'}</div>`}
+    <div class="bv">정상 <span class="n">${fhs(x.n)}</span> · 연장 <span class="o">${fhs(x.o)}</span><small>출근 ${x.days}일 · 지각 ${x.late}회${x.lm?` (${fl(x.lm)})`:''} · 조퇴 ${x.early} · 결근 ${x.abs} · 휴가 ${x.leave}</small></div></div>`).join('');
+  return ctl+tot+`<p class="key"><span>정상 근무 (08~17시, 휴게 1시간 제외 · 지각한 시간은 빠짐)</span><span class="o">연장 근무 (17시 이후, 30분 이상일 때만)</span></p><div class="bars">${bars||'<p class="hint">근무자가 없습니다.</p>'}</div>`}
 
 function render(){if(!me)return;if(!isA())selW=me;else if(selW!=='all'&&!W(selW))selW='all';
   if(!isA()&&!W(me)){$('#main').innerHTML='<p class="hint">근무자 정보를 찾을 수 없습니다.</p>';return}
@@ -582,7 +584,7 @@ const slRow=(t='',x='')=>`<div class="si"><input type="time" value="${esc(t)}" a
 const esV=()=>document.querySelector('input[name=es]:checked')?.value||'';
 function syncE(fill){const v=esV(),io=v==='in'||v==='early';$('#ein').disabled=$('#eout').disabled=!io;$('#ereason').disabled=!(v==='abs'||v==='leave'||v==='early');
   if(fill&&io){$('#ein').value=$('#ein').value||S.std.in;if(v==='in')$('#eout').value=$('#eout').value||S.std.out}
-  const h=hours({s:v,in:$('#ein').value,out:$('#eout').value});
+  const h=hours({s:v,in:$('#ein').value,out:$('#eout').value});if(h.o<OTMIN)h.o=0;
   $('#ehrs').innerHTML=io?(h.n||h.o?`정상 근무 <b>${fh(h.n)}</b>${h.o?` · 연장 근무 <b>${fh(h.o)}</b>`:' · 연장 없음'}`:'출근·퇴근 시간을 입력하면 근무시간이 계산됩니다.'):'근무시간 없음'}
 function openE(w,k){if(!can(w)){toast('본인 근태만 수정할 수 있습니다.');return}ek=[w,k];const r=S.rec[w+'|'+k]||{},d=pk(k);
   $('#etitle').textContent=W(w).name;$('#esub').textContent=`${md(d)} (${DW[d.getDay()]})${HOL[k]?' · '+HOL[k]:''} · ${W(w).dept||''}`;
@@ -701,29 +703,96 @@ $('#pf').onsubmit=async e=>{e.preventDefault();const p0=$('#p0').value,p1=$('#p1
   else{if(await hash(p0)!==S.auth[me]){$('#perr').textContent='현재 비밀번호가 맞지 않습니다.';return}S.auth[me]=await hash(p1);persistAuth(me)}
   $('#pdlg').close();toast('비밀번호를 변경했습니다.')};
 
-/* 엑셀 (관리자: 전체 / 근로자: 본인) */
-$('#xbtn').onclick=()=>{$('#xsub').textContent=isA()?'전체 근무자의 출결 상세와 근무자별 요약(정상·연장 근무시간 포함) 시트를 만듭니다.':'본인의 출결 상세와 요약 시트만 만듭니다.';
+/* 엑셀 내보내기 (관리자: 전체 / 근로자: 본인) — 외부 라이브러리 없이 .xlsx 직접 생성 */
+const XL={
+  crcT:(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})(),
+  crc(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=XL.crcT[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0},
+  zip(files){const enc=new TextEncoder(),parts=[],cen=[];let off=0;
+    const u16=v=>[v&255,v>>8&255],u32=v=>[v&255,v>>8&255,v>>16&255,v>>>24&255];
+    files.forEach(([name,text])=>{const nb=enc.encode(name),db=enc.encode(text),crc=XL.crc(db);
+      const head=[...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0)];
+      parts.push(new Uint8Array(head),nb,db);
+      cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(db.length),...u32(db.length),...u16(nb.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nb);
+      off+=head.length+nb.length+db.length});
+    const cl=cen.reduce((a,b)=>a+b.length,0);
+    return new Blob([...parts,...cen,new Uint8Array([...u32(0x06054b50),...u16(0),...u16(0),...u16(files.length),...u16(files.length),...u32(cl),...u32(off),...u16(0)])],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})},
+  x:s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,''),
+  col(i){let s='';i++;while(i){const m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=Math.floor((i-1)/26)}return s},
+  /* 스타일 번호: 0 기본 · 1 날짜 머리(녹색) · 2 이름 · 3 정상 · 4 결근(회색) · 5 조퇴(연한 노랑) · 6 연장(연한 초록) · 7 숫자 · 8 합계 · 9 범례 글씨 · 10 지각(연한 빨강) */
+  styles:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+<fonts count="4"><font><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><name val="맑은 고딕"/><family val="2"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="맑은 고딕"/><family val="2"/></font><font><sz val="9"/><color rgb="FF666666"/><name val="맑은 고딕"/><family val="2"/></font></fonts>
+<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF3F7F5C"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFD9D9D9"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFE2EFDA"/><bgColor indexed="64"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFCE4E4"/><bgColor indexed="64"/></patternFill></fill></fills>
+<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left style="thin"><color rgb="FFBFBFBF"/></left><right style="thin"><color rgb="FFBFBFBF"/></right><top style="thin"><color rgb="FFBFBFBF"/></top><bottom style="thin"><color rgb="FFBFBFBF"/></bottom><diagonal/></border></borders>
+<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+<cellXfs count="11"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+<xf numFmtId="0" fontId="2" fillId="2" borderId="1" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="center"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="3" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="4" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="5" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="1" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>
+<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/>
+<xf numFmtId="0" fontId="0" fillId="6" borderId="1" xfId="0" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf></cellXfs>
+<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`,
+  /* rows: [[{v,s}|value,...]], opt: {cols:[widths], heights:{rowIndex:pt}, freeze:{x,y}} */
+  sheet(rows,opt){const ws=[];
+    const cols=(opt.cols||[]).map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
+    const pane=opt.freeze?`<sheetViews><sheetView workbookViewId="0"><pane xSplit="${opt.freeze.x}" ySplit="${opt.freeze.y}" topLeftCell="${XL.col(opt.freeze.x)}${opt.freeze.y+1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews>`:'';
+    rows.forEach((r,ri)=>{const h=opt.heights&&opt.heights[ri];
+      ws.push(`<row r="${ri+1}"${h?` ht="${h}" customHeight="1"`:''}>`+r.map((c,ci)=>{if(c==null)return'';const o=typeof c==='object'?c:{v:c},ref=XL.col(ci)+(ri+1),st=o.s?` s="${o.s}"`:'';
+        if(o.v===''||o.v==null)return`<c r="${ref}"${st}/>`;
+        return typeof o.v==='number'?`<c r="${ref}"${st}><v>${o.v}</v></c>`:`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${XL.x(o.v)}</t></is></c>`}).join('')+'</row>')});
+    return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${pane}<sheetFormatPr defaultRowHeight="16.5"/>${cols?`<cols>${cols}</cols>`:''}<sheetData>${ws.join('')}</sheetData><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0.3" footer="0.3"/></worksheet>`},
+  book(sheets){const n=sheets.length,R='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    return XL.zip([
+      ['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${sheets.map((_,i)=>`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="${R}"><sheets>${sheets.map((s,i)=>`<sheet name="${XL.x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>`],
+      ['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="${R}/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${n+1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml',XL.styles],
+      ...sheets.map((s,i)=>[`xl/worksheets/sheet${i+1}.xml`,XL.sheet(s.rows,s.opt)])])}
+};
+/* 근로자 한 명·하루를 칸 하나로: [글자, 스타일] */
+function xlCell(w,d){const k=key(d),r=S.rec[w.id+'|'+k]||{},s=stat(w.id,k);
+  if(s.c==='none')return['',3];
+  if(s.c==='abs')return['결근'+(r.reason?`\n${r.reason}`:''),4];
+  if(s.c==='leave')return['휴가'+(r.reason?`\n${r.reason}`:''),3];
+  const t=r.in||r.out?`${r.in||''}-${r.out||''}`:'출근',lt=s.late?`지각 ${fl(s.lm)}`:'';
+  if(s.early)return[[t,lt,'조퇴'].filter(Boolean).join('\n'),5];
+  if(s.o)return[[t,`연장 +${ft(s.o)}`,lt].filter(Boolean).join('\n'),6];
+  if(s.late)return[`${t}\n${lt}`,10];
+  return[t,3]}
+$('#xbtn').onclick=()=>{$('#xsub').textContent=isA()?'근로자를 세로로, 날짜를 가로로 놓은 출결표와 사유·일정 목록 시트를 만듭니다. 각 근로자의 정상·연장 근무시간 합계가 오른쪽에 붙습니다.':'본인의 출결표와 사유·일정 목록만 만듭니다.';
   $('#xonel').style.display=isA()?'flex':'none';$('#xone').disabled=selW==='all';$('#xone').checked=false;$('#xdlg').showModal()};
 $('#xcancel').onclick=()=>$('#xdlg').close();
+function buildXlsx(all,ws){const[from,to]=range(all),days=[];
+  for(let d=new Date(from);d<=to;d=addD(d,1))days.push(d);
+  const SUMH=['출근일','정상근무','연장근무','지각(회)','지각시간','조퇴','결근','휴가'];
+  const head=[{v:'성명',s:1},...days.map(d=>({v:`${d.getMonth()+1}/${d.getDate()}(${DW[d.getDay()]})${HOL[key(d)]?'\n'+HOL[key(d)]:''}`,s:1})),...SUMH.map(v=>({v,s:1}))];
+  const rows=[head],tot=[0,0,0,0,0,0,0,0],fmt=[null,ft,ft,null,fl,null,null,null];
+  const show=(v,i)=>fmt[i]?(v?fmt[i](v):(i===4?'':ft(0))):v;
+  ws.forEach(w=>{const a=agg(w,from,to),sv=[a.days,a.n,a.o,a.late,a.lm,a.early,a.abs,a.leave];sv.forEach((v,i)=>tot[i]+=v);
+    rows.push([{v:w.name,s:2},...days.map(d=>{const[v,s]=xlCell(w,d);return{v,s}}),...sv.map((v,i)=>({v:show(v,i),s:7}))])});
+  if(ws.length>1){rows.push([{v:'출근 인원',s:2},...days.map(d=>{const n=ws.filter(w=>att(stat(w.id,key(d)))).length;return{v:n||'',s:8}}),...tot.map((v,i)=>({v:show(v,i),s:8}))])}
+  rows.push([]);
+  rows.push([{v:'색 구분: 회색 = 결근 · 연한 노랑 = 조퇴 · 연한 초록 = 연장근무(지각이 겹쳐도 초록) · 연한 빨강 = 지각 · 색 없음 = 정상 근무',s:9}]);
+  rows.push([{v:'정상근무는 08~17시(휴게 1시간 제외, 지각한 시간은 빠짐), 연장근무는 17시 이후 실제 30분 이상일 때만 인정(30분 미만은 연장 아님). 근무시간은 10분 단위로, 끝자리 5분 이하는 버리고 5분 초과는 올립니다. 지각 시간은 실제 분 단위입니다.',s:9}]);
+  const list=[[{v:'날짜',s:1},{v:'성명',s:1},{v:'상태',s:1},{v:'사유',s:1},{v:'개별 일정',s:1}]];
+  days.forEach(d=>ws.forEach(w=>{const k=key(d),r=S.rec[w.id+'|'+k]||{},sc=scs(w.id,k),s=stat(w.id,k),rs=r.s!=='in'&&r.reason?r.reason:'';
+    if(!rs&&!sc.length)return;
+    list.push([{v:`${d.getMonth()+1}/${d.getDate()}(${DW[d.getDay()]})`,s:3},{v:w.name,s:2},{v:s.t,s:s.c==='abs'?4:s.early?5:s.o?6:s.late?10:3},{v:rs,s:3},{v:sc.map(x=>(x.t?x.t+' ':'')+x.x).join(', '),s:3}])}));
+  return XL.book([
+    {name:'출결표',rows,opt:{cols:[10,...days.map(()=>15),...SUMH.map(()=>12)],heights:Object.fromEntries([[0,32],...ws.map((_,i)=>[i+1,44])]),freeze:{x:1,y:1}}},
+    {name:'사유·일정',rows:list,opt:{cols:[11,10,10,24,36],freeze:{x:0,y:1}}}])}
 $('#xf').onsubmit=e=>{e.preventDefault();$('#xdlg').close();
-  const all=document.querySelector('input[name=xr]:checked').value==='all',[from,to]=range(all);
+  const all=document.querySelector('input[name=xr]:checked').value==='all';
   const ws=!isA()?[W(me)]:$('#xone').checked?[W(selW)]:S.workers;
-  const H=m=>Math.round(m/6)/10;
-  const det=[['날짜','요일','구분','성명','부서','상태','출근','퇴근','정상근무(시간)','연장근무(시간)','사유','개별 일정']];
-  const sum=[['성명','부서','출근일','정상근무(시간)','연장근무(시간)','지각','조퇴','결근','휴가','미입력(근무일)']];
-  const rows=[];
-  ws.forEach(w=>{const a=agg(w,from,to);sum.push([w.name,w.dept,a.days,H(a.n),H(a.o),a.late,a.early,a.abs,a.leave,a.none]);
-    for(let d=new Date(from);d<=to;d=addD(d,1)){const k=key(d),r=S.rec[w.id+'|'+k]||{},s=stat(w.id,k),sc=scs(w.id,k),io=r.s==='in'||r.s==='early';
-      if(isOff(d)&&s.c==='none'&&!sc.length)continue;
-      rows.push([k,DW[d.getDay()],HOL[k]||(isOff(d)?'주말':'평일'),w.name,w.dept,s.t+(s.o?' · 연장':''),io?r.in:'',io?r.out:'',io?H(s.n):'',io?H(s.o):'',r.s!=='in'?r.reason||'':'',sc.map(x=>(x.t?x.t+' ':'')+x.x).join(', ')])}});
-  rows.sort((a,b)=>(a[0]+a[3]).localeCompare(b[0]+b[3]));det.push(...rows);
-  const tn=sum.slice(1).reduce((a,r)=>a+r[3],0),to2=sum.slice(1).reduce((a,r)=>a+r[4],0);sum.push(['합계','',sum.slice(1).reduce((a,r)=>a+r[2],0),Math.round(tn*10)/10,Math.round(to2*10)/10]);
   const who=isA()?($('#xone').checked?W(selW).name:'전체'):W(me).name;
   const nm=`${S.company||'회사'}_출결_${who}_${all?'2027년1-2월':cur.getFullYear()+'년'+(cur.getMonth()+1)+'월'}`.replace(/[\\/:*?"<>|]/g,'');
-  try{if(!window.XLSX)throw 0;const wb=XLSX.utils.book_new(),a=XLSX.utils.aoa_to_sheet(det),b=XLSX.utils.aoa_to_sheet(sum);
-    a['!cols']=[10,5,9,9,8,11,7,7,12,12,16,26].map(w=>({wch:w}));b['!cols']=[9,8,7,13,13,6,6,6,6,12].map(w=>({wch:w}));
-    XLSX.utils.book_append_sheet(wb,a,'출결 상세');XLSX.utils.book_append_sheet(wb,b,'근무자별 요약');XLSX.writeFile(wb,nm+'.xlsx');toast('엑셀 파일을 만들었습니다.')}
-  catch(err){try{const csv='﻿'+det.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n');const u=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const l=document.createElement('a');l.href=u;l.download=nm+'.csv';l.click();toast('엑셀 라이브러리를 불러오지 못해 CSV로 내보냈습니다.')}catch(e2){toast('이 미리보기 화면에서는 파일 내려받기가 막혀 있습니다.')}}};
+  try{const blob=buildXlsx(all,ws),u=URL.createObjectURL(blob),l=document.createElement('a');l.href=u;l.download=nm+'.xlsx';document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),4000);toast('엑셀 파일을 만들었습니다.')}
+  catch(err){toast('엑셀 파일을 만들지 못했습니다: '+(err.message||err))}};
 
 /* 시작 */
 (async()=>{fillLogin();
