@@ -136,6 +136,8 @@ html.rn{--shc:hsl(40 35% 22% / calc(var(--sh) * .0035));--shf:0 1px 2px var(--sh
 .sb-me{margin-top:auto;font:700 calc(15px * var(--ts,1))/1 var(--ff-title);background:color-mix(in srgb,currentColor 10%,transparent);border-radius:50%;max-width:36px;width:36px;min-width:0}
 .sb-ct,.sb-mtop{display:none}
 .sb-ts{position:relative;margin-top:auto;width:calc(var(--side-w) - 8px);max-width:48px;min-width:36px;aspect-ratio:1;min-height:0;padding:0;border:0;border-radius:12px;background:transparent;color:inherit;font:700 calc(17px * var(--ts,1))/1 var(--ff-title);display:flex;align-items:baseline;justify-content:center;gap:1px}
+.sb-out{margin-top:6px;align-items:center}
+.sb-out svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sb-ts small{font-size:calc(11px * var(--ts,1))}
 .sb-ts:hover,.sb-ts[aria-expanded=true]{background:color-mix(in srgb,var(--g) 14%,transparent)}
 .sb.dark .sb-ts:hover,.sb.dark .sb-ts[aria-expanded=true]{background:rgba(255,255,255,.14)}
@@ -173,6 +175,7 @@ html.rn{--shc:hsl(40 35% 22% / calc(var(--sh) * .0035));--shf:0 1px 2px var(--sh
   </nav>
   <button class="sb-ts" id="tsbtn" aria-haspopup="true" aria-expanded="false" aria-controls="tspop" aria-label="글씨 크기" data-tip="글씨 크기">가<small>가</small></button>
   <span class="sb-me" id="sbme" tabindex="0" data-tip="" aria-label="로그인한 사람">?</span>
+  <button class="sb-ts sb-out" id="sblogout" aria-label="로그아웃" data-tip="로그아웃"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg></button>
   <b id="sbco" hidden></b><b id="sbwho" hidden></b>
 </div>
 <div class="tspop" id="tspop" role="dialog" aria-label="글씨 크기" hidden>
@@ -1305,6 +1308,7 @@ $('#lf').onsubmit=async e=>{e.preventDefault();$('#lerr').textContent='';
   if(S.auth[id]&&S.auth[id]===h){rememberId(id);$('#lp').value='';me=id;sess.set(CO+':'+id);enter()}else{$('#lerr').textContent='비밀번호가 맞지 않습니다.';$('#lp').select()}};
 $('#logout').onclick=async()=>{if(dirty)writeDraft();if(cloud)await sb.auth.signOut();else sess.del();me=null;meInfo={};recovered=false;dirty=false;
   $('#recover').classList.remove('on');fillLogin();$('#login').classList.remove('off');(cloud&&!$('#lid').value?$('#lid'):$('#lp')).focus()};
+$('#sblogout').onclick=()=>$('#logout').click();
 $('#pwbtn').onclick=()=>{$('#pf').reset();$('#perr').textContent='';$('#pdlg').showModal()};
 $('#pcancel').onclick=()=>$('#pdlg').close();
 $('#pf').onsubmit=async e=>{e.preventDefault();const p0=$('#p0').value,p1=$('#p1').value;
