@@ -37,7 +37,7 @@ input:disabled,select:disabled{background:var(--grey);color:var(--greyink)}
 <style>
 /* ── 리뉴얼 레이어 (ready.so 참고: 둥근 큰 카드, 부드러운 그림자, 알약 버튼, 손그림 곡선) ──
    html.rn 일 때만 적용 · 개발 패널 '리뉴얼' 묶음에서 끄고 켜며 비교 */
-:root{--rn:1;--sq:1;--sh:40;--rnr:20px;--btnr:20px}
+:root{--rn:1;--sq:1;--sh:55;--rnr:20px;--btnr:20px}
 html.rn{--shc:hsl(40 35% 22% / calc(var(--sh) * .0035));--shf:0 1px 2px var(--shc),0 10px 28px -12px var(--shc)}
 .rn button{border-radius:var(--btnr);transition:background var(--dur),box-shadow var(--dur),transform var(--dur)}
 .rn input,.rn select{border-radius:12px}
@@ -70,7 +70,7 @@ html.rn{--shc:hsl(40 35% 22% / calc(var(--sh) * .0035));--shf:0 1px 2px var(--sh
 .rn .tg .hl div,.rn .tg .cg,.rn .tg .sum3>div,.rn .tg .qa details,.rn .tg .ratebox,.rn .tg .step{border-color:transparent;border-radius:var(--rnr);box-shadow:var(--shf)}
 .rn .tg .note,.rn .tg .eq{border-radius:var(--rnr)}
 .rn.sq #company:not(:focus){border-bottom-color:transparent}
-.rn.sq #company{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6c8-6 14 4 22 0s14-6 22 0 14 4 22 0 14-6 22 0 14 4 26-1' fill='none' stroke='%2398c4a6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") left bottom/170px 10px no-repeat;padding-bottom:12px}
+.rn.sq #company{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6c8-6 14 4 22 0s14-6 22 0 14 4 22 0 14-6 22 0 14 4 26-1' fill='none' stroke='%2398c4a6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") left bottom/var(--cow,170px) 10px no-repeat;padding-bottom:12px}
 .rn.sq .lcard h1,.rn.sq .tg h1{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10' preserveAspectRatio='none'%3E%3Cpath d='M2 6c8-6 14 4 22 0s14-6 22 0 14 4 22 0 14-6 22 0 14 4 26-1' fill='none' stroke='%2398c4a6' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E") left bottom/150px 10px no-repeat;padding-bottom:14px}
 .rn.sq #p-qna>h1{background-size:min(8.15em,100%) 12px}
 @media(max-width:600px){.rn .month{gap:3px}.rn .cell{border-radius:10px}.rn .lcard{padding:26px 20px}}
@@ -423,6 +423,12 @@ thead th.off{color:var(--warn)}
 .tg .chips span{font-size:calc(13px * var(--ts,1));color:var(--mut);align-self:center;margin-right:4px;min-width:62px}
 .tg .tgchip{min-height:36px;border-radius:99px;padding:0 14px;font-size:calc(14px * var(--ts,1));transition:background var(--dur),color var(--dur)}
 .tg .tgchip[aria-pressed=true]{background:var(--g);color:#fff;border-color:var(--g)}
+/* 개정세법 필터: 둥근 사각형 바 + 선택은 짙은 녹색 그래디언트 */
+.tg .chips{gap:4px;padding:6px;width:fit-content;max-width:100%;border-radius:14px;background:var(--paper);box-shadow:0 1px 2px rgba(40,30,10,.08),0 8px 22px -12px rgba(40,30,10,.25)}
+.tg .chips span{padding-left:8px}
+.tg .chips .tgchip{border:0;border-radius:10px;background:transparent}
+.tg .chips .tgchip:hover{background:color-mix(in srgb,var(--g) 10%,transparent);color:var(--gd)}
+.tg .chips .tgchip[aria-pressed=true]{background:linear-gradient(135deg,var(--g),var(--gd));color:#fff;font-weight:600;box-shadow:0 6px 14px -6px hsl(var(--hue) 45% 20% / .6)}
 .tg .count{font-size:calc(14px * var(--ts,1));color:var(--mut);margin:8px 0 12px}
 .tg .tgcards{display:grid;gap:var(--gap)}
 .tg .cg{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
@@ -494,6 +500,12 @@ thead th.off{color:var(--warn)}
 .tg .subnav{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;overflow-x:auto;padding:10px 0;margin:18px 0 4px;border-bottom:1px solid var(--line)}
 .tg .subnav a{flex:none;font-size:calc(14px * var(--ts,1));padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--paper);color:inherit;text-decoration:none;min-height:36px;display:flex;align-items:center}
 .tg .subnav a:hover{border-color:var(--g);color:var(--gd)}
+/* 단계 바로가기: 둥근 사각형 바 + 현재 단계는 짙은 녹색 그래디언트 */
+.tg .subnav{gap:4px;padding:6px;border:0;border-radius:14px;background:var(--paper);box-shadow:0 1px 2px rgba(40,30,10,.08),0 8px 22px -12px rgba(40,30,10,.25);scrollbar-width:none}
+.tg .subnav::-webkit-scrollbar{display:none}
+.tg .subnav a{border:0;border-radius:10px;background:transparent;padding:6px 14px;transition:background var(--dur),color var(--dur),box-shadow var(--dur)}
+.tg .subnav a:hover{background:color-mix(in srgb,var(--g) 10%,transparent);color:var(--gd)}
+.tg .subnav a[aria-current=true]{background:linear-gradient(135deg,var(--g),var(--gd));color:#fff;font-weight:600;box-shadow:0 6px 14px -6px hsl(var(--hue) 45% 20% / .6)}
 .tg .step{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-top:var(--gap);scroll-margin-top:70px}
 .tg .step h3{display:flex;align-items:center;gap:10px;margin:0 0 10px;font:700 calc(19px * var(--ts,1))/1.3 var(--ff-title)}
 .tg .step h3 .op{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:calc(15px * var(--ts,1));background:var(--gbg);color:var(--gd);flex:none}
@@ -513,6 +525,9 @@ thead th.off{color:var(--warn)}
 .tg .tw th,.tg .tw td,.tg table.t th,.tg table.t td{overflow-wrap:normal}
 .tg .tw td.n{white-space:nowrap}
 .tg .tw td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.tg .tw table.req1 th,.tg .tw table.req1 td,.tg .tw table.cc th,.tg .tw table.cc td{text-align:center;vertical-align:middle;padding:8px 12px}
+.tg .tw table.req1 td:last-child,.tg .tw table.req1 td[colspan="4"]{text-align:left}
+.tg .tw table.ox td,.tg .tw table.ox th{vertical-align:middle}.tg .tw table.ox td.c{text-align:center}
 .tg .tw .grp{background:var(--gbg);font-weight:700;color:var(--gd)}
 .tg .o{color:var(--gd);font-weight:700}
 .tg .x{color:var(--mut)}
@@ -545,7 +560,6 @@ thead th.off{color:var(--warn)}
     <div class="ratebox">
       <h3>과세표준 구간별 기본세율</h3>
       <div id="rbars"></div>
-      <p class="fn">막대 길이는 세율 크기예요. 세율은 구간을 넘는 금액에만 적용돼요(누진세율). 자세한 계산식은 아래 '기본세율' 표를 보세요.</p>
     </div>
   </div>
 
@@ -583,7 +597,7 @@ thead th.off{color:var(--warn)}
   <article class="step" id="s-person"><h3><span class="op">−</span>인적공제</h3>
     <h4>기본공제: 1명당 연 150만원</h4>
     <p>근로자 본인, 연간 소득금액 100만원(근로소득만 있으면 총급여액 500만원) 이하인 배우자, 생계를 같이하는 부양가족이 대상이에요. 부양가족은 나이요건을 채워야 하고, 장애인은 나이 제한이 없어요.</p>
-    <div class="tw"><table><tr><th>부양가족</th><th>직계존속</th><th>직계비속</th><th>형제자매</th><th>위탁아동</th><th>수급자</th></tr>
+    <div class="tw"><table class="cc"><tr><th>부양가족</th><th>직계존속</th><th>직계비속</th><th>형제자매</th><th>위탁아동</th><th>수급자</th></tr>
       <tr><th>나이요건</th><td>60세 이상<br>('66.12.31. 이전 출생)</td><td>20세 이하<br>('06.1.1. 이후 출생)</td><td>20세 이하<br>60세 이상</td><td>해당 과세기간 6개월 이상 직접 양육한 위탁아동</td><td>제한 없음</td></tr></table></div>
     <h4>추가공제: 기본공제대상자가 다음에 해당하면</h4>
     <div class="tw"><table><tr><th>요건</th><th>경로우대 (70세 이상, '56.12.31. 이전 출생)</th><th>장애인</th><th>부녀자 (부양·기혼)</th><th>한부모</th></tr>
@@ -677,7 +691,7 @@ thead th.off{color:var(--warn)}
 
   <article class="step" id="s-req"><h3><span class="op">✓</span>연말정산 소득·세액공제 요건표</h3>
     <h4>인적공제</h4>
-    <div class="tw"><table>
+    <div class="tw"><table class="req1">
       <tr><th rowspan="2" colspan="2">구분</th><th rowspan="2" class="c">나이요건*</th><th rowspan="2" class="c">소득요건*</th><th colspan="2" class="c">동거요건</th><th rowspan="2">비고</th></tr>
       <tr><th class="c">주민등록동거</th><th class="c">일시퇴거 허용</th></tr>
       <tr><td class="grp" rowspan="8">기본공제</td><td>본인</td><td class="c x">×</td><td class="c x">×</td><td class="c x">×</td><td></td><td></td></tr>
@@ -693,9 +707,9 @@ thead th.off{color:var(--warn)}
       <tr><td>부녀자</td><td colspan="4">배우자가 없는 여성근로자로서 기본공제대상 부양가족이 있는 세대주, 또는 배우자가 있는 여성근로자 (종합소득금액 3천만원 이하)</td><td></td></tr>
       <tr><td>한부모</td><td colspan="4">배우자가 없는 사람으로서 부양자녀(20세 이하)가 있는 사람</td><td></td></tr>
       <tr><td colspan="2">연금보험료 공제</td><td colspan="4">공적연금보험료의 근로자 본인 불입분만 공제 가능</td><td></td></tr></table></div>
-    <p class="fn">* 나이요건: 장애인은 나이요건을 적용하지 않으며, 과세기간 중 하루라도 공제 기준 나이에 해당하면 적용해요. * 소득요건: 연간 소득금액 100만원 이하(근로소득만 있으면 총급여 500만원 이하).</p>
+    <p class="fn">* 나이요건: 장애인은 나이요건을 적용하지 않으며, 과세기간 중 하루라도 공제 기준 나이에 해당하면 적용해요.<br>* 소득요건: 연간 소득금액 100만원 이하(근로소득만 있으면 총급여 500만원 이하).</p>
     <h4>그 밖의 공제</h4>
-    <div class="tw"><table>
+    <div class="tw"><table class="ox">
       <tr><th rowspan="2" colspan="2">구분</th><th colspan="2" class="c">기본공제대상자의 요건</th><th rowspan="2" class="c">근로기간 지출한<br>비용만 공제</th><th rowspan="2">비고</th></tr>
       <tr><th class="c">나이요건</th><th class="c">소득요건</th></tr>
       <tr><td class="grp" rowspan="2">특별소득공제</td><td>보험료</td><td colspan="4">근로자 본인 부담분만 공제 가능 (건강·노인장기요양·고용보험료)</td></tr>
@@ -710,13 +724,12 @@ thead th.off{color:var(--warn)}
       <tr><td>교육비</td><td class="c x">×</td><td class="c x">×</td><td class="c o">○</td><td>직계존속 제외 (장애인 특수교육비는 직계존속도 가능)</td></tr>
       <tr><td>기부금</td><td class="c x">×</td><td class="c o">○</td><td class="c x">×</td><td>기본공제대상자. 정치자금·고향사랑·우리사주조합 기부금은 본인만 가능하며 특별세액공제에 해당하지 않음</td></tr>
       <tr><td colspan="2">표준세액공제</td><td colspan="4">특별소득공제, 특별세액공제, 월세액세액공제를 신청하지 않은 경우 13만원 적용</td></tr></table></div>
-    <p class="fn">○ 요건 있음(충족해야 함) · × 요건 없음 · – 해당 없음 (원문 표기 그대로)</p>
+    <p class="fn">○ 요건 있음(충족해야 함) · × 요건 없음 · – 해당 없음</p>
   </article>
 </section>
 <section class="page" id="p-law" data-route="law" hidden>
   <p class="eyebrow">연말정산 안내</p>
   <h1>2026년 귀속 연말정산, 이렇게 달라집니다</h1>
-  <p class="lead">2026년 개정세법 가운데 연말정산과 관련된 항목을 종전과 개정 내용으로 나란히 정리했어요. 분야나 소득 구분을 골라 필요한 항목만 볼 수 있어요.</p>
   <p class="src">출처: 「2026년 개정세법(연말정산) 요약」 자료. 적용 시기는 항목마다 다르니 꼭 함께 확인하세요.</p>
   <div class="hl">
     <div><small>자녀세액공제 대상 나이</small><b>8세 → 9세 이상</b><span>2029년까지 해마다 1살씩 올라 13세로</span></div>
@@ -733,7 +746,6 @@ thead th.off{color:var(--warn)}
 <section class="page" id="p-qna" data-route="qna" hidden>
   <p class="eyebrow">연말정산 안내</p>
   <h1>주택자금·월세 공제, 자주 묻는 질문</h1>
-  <p class="lead">국세청이 배포한 「연말정산 주택자금·월세액 공제의 이해」의 핵심 요건과 질의응답을 정리했어요.</p>
   <p class="src">출처: 국세청 법인납세국 원천세과, 2025년 10월 발간(2025년 귀속 기준). 이후 법령이 바뀔 수 있어요.</p>
   <div class="sum3">
     <div><h3>주택임차차입금 원리금 상환액</h3><small style="color:var(--mut)">전세자금 대출 · 소득공제</small><div class="big">상환액의 40%</div>
@@ -1060,7 +1072,7 @@ function monthV(){const y=cur.getFullYear(),m=cur.getMonth(),first=new Date(y,m,
         const sc=S.workers.reduce((a,w)=>a+scs(w.id,k).length,0);if(sc)body+=`<div class="sc">일정 ${sc}건</div>`}
       else{if(stat(selW,k).c==='abs')cls.push('abs');body=oneDay(selW,k,d)}}
     h+=`<button class="${cls.join(' ')}" data-d="${k}" ${om?'tabindex="-1"':''}><span class="dn"><span>${d.getDate()}</span><em>${esc(HOL[k]||'')}</em></span>${body}</button>`}
-  return`<p class="hint">${selW==='all'?'날짜를 누르면 그날 전체 근무자의 출결을 입력하는 일간 보기로 이동합니다.':(isA()?esc(W(selW).name)+' 님의':'나의')+' 월간 기록입니다. 날짜를 눌러 출결·일정을 편집하세요. 결근일은 회색, 연장근무는 진한 녹색으로 표시됩니다.'}</p><div class="month">${h}</div>`}
+  return`${selW==='all'?'':'<p class="hint">'+(isA()?esc(W(selW).name)+' 님의':'나의')+' 월간 기록입니다. 날짜를 눌러 출결·일정을 편집하세요. 결근일은 회색, 연장근무는 진한 녹색으로 표시됩니다.</p>'}<div class="month">${h}</div>`}
 
 function weekV(){const a=monStart(cur),days=[...Array(7)].map((_,i)=>addD(a,i)),sk=key(cur);
   if(selW!=='all')return`<p class="hint">${isA()?esc(W(selW).name)+' 님의':'나의'} 주간 일정입니다. 카드를 눌러 편집하세요.</p><div class="cards">`+days.map(d=>{const k=key(d),s=stat(selW,k);
@@ -1119,12 +1131,16 @@ function render(){if(!me)return;if(!isA())selW=me;else if(selW!=='all'&&!W(selW)
   $('#label').textContent=label();
   $('#main').innerHTML=view==='month'?monthV():view==='week'?weekV():view==='day'?dayV():view==='assign'?assignV():statsV();
   if(isA())renderList();renderFigs();
-  const c=$('#company');c.readOnly=!isA();if(document.activeElement!==c)c.value=S.company;
+  const c=$('#company');c.readOnly=!isA();if(document.activeElement!==c)c.value=S.company;fitCo();
   $('#mode').textContent=cloud?'클라우드 연결됨':'로컬 미리보기';
   {const co=S.company||'출결 관리',wh=isA()?'관리자':(W(me)?W(me).name+' 님':'');$('#sbco').textContent=co;$('#sbwho').textContent=wh;$('#sblogo').textContent=co.replace(/\(.*?\)|주식회사/g,'').trim().charAt(0)||'출';const m=$('#sbme');m.textContent=(isA()?'관':(W(me)?W(me).name.charAt(0):'?'));m.dataset.tip=wh+' 로그인';m.setAttribute('aria-label',wh+' 로그인')}
   $('#who').innerHTML=isA()?`<b>관리자</b> ${esc(meInfo.name&&meInfo.name!=='관리자'?meInfo.name:'')} 로그인`:`<b>${esc(W(me).name)}</b> 님 · ${esc(W(me).dept)}`;
   paintSave()}
 
+/* 회사명 아래 물결 무늬를 글자 끝까지 맞춤 */
+const coCtx=document.createElement('canvas').getContext('2d');
+function fitCo(){const c=$('#company');if(!c)return;coCtx.font=getComputedStyle(c).font;c.style.setProperty('--cow',Math.ceil(coCtx.measureText(c.value||'').width)+'px')}
+addEventListener('resize',fitCo);document.fonts&&document.fonts.ready.then(fitCo);
 function clamp(d){return d<START?new Date(START):d>END?new Date(END):d}
 function move(n){if(view==='month'||view==='stats')cur=clamp(new Date(cur.getFullYear(),cur.getMonth()+n,1));else if(view==='week'){const a=addD(monStart(cur),7*n);cur=clamp(a<START&&n<0?START:a)}else cur=clamp(addD(cur,n));render()}
 $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);
@@ -1147,7 +1163,7 @@ wPaint();
 $('#wlist').onclick=e=>{const x=e.target.closest('[data-edit]');if(x){openW(x.dataset.edit);return}const b=e.target.closest('button[data-w]');if(!b)return;selW=b.dataset.w;if(wmq.matches)wPanel(false);render()};
 $('#wlist').ondblclick=e=>{const b=e.target.closest('button');if(b&&b.dataset.w!=='all')openW(b.dataset.w)};
 $('#wsearch').oninput=e=>{search=e.target.value;renderList()};
-$('#company').oninput=e=>{if(!isA())return;if(!$('#company').dataset.s){snap();$('#company').dataset.s=1}S.company=e.target.value;changed()};
+$('#company').oninput=e=>{fitCo();if(!isA())return;if(!$('#company').dataset.s){snap();$('#company').dataset.s=1}S.company=e.target.value;changed()};
 $('#company').onblur=()=>delete $('#company').dataset.s;
 
 const main=$('#main');
@@ -1623,7 +1639,7 @@ const P=[
 ['글자',[['fs','본문 크기',14,19,.5,15.5,'px'],['h1','제목 크기',26,52,1,43,'px'],['lh','줄 간격',1.3,2,.05,1.6,'']]],
 ['색상',[['hue','포인트 색상(색조)',90,200,1,148,''],['sat','포인트 채도',10,70,1,29,'%'],['lit','포인트 밝기',22,48,1,36,'%'],['bgl','배경 밝기',90,99,.5,96,'%'],['sidemix','사이드바 진하기',0,100,5,100,'']]],
 ['움직임',[['dur','전환 속도',0,700,10,300,'ms'],['rise','등장 거리',0,30,1,16,'px']]],
-['리뉴얼 (ready.so 참고)',[['rn','리뉴얼 켜기 (0/1)',0,1,1,1,''],['sq','손그림 곡선 (0/1)',0,1,1,1,''],['sh','그림자 세기',0,100,5,40,''],['rnr','카드 둥글기',8,32,1,20,'px'],['btnr','버튼 둥글기',6,24,1,20,'px']]]];
+['리뉴얼 (ready.so 참고)',[['rn','리뉴얼 켜기 (0/1)',0,1,1,1,''],['sq','손그림 곡선 (0/1)',0,1,1,1,''],['sh','그림자 세기',0,100,5,55,''],['rnr','카드 둥글기',8,32,1,20,'px'],['btnr','버튼 둥글기',6,24,1,20,'px']]]];
 const DEF=Object.fromEntries(P.flatMap(g=>g[1]).map(s=>[s[0],s[5]])),UNIT=Object.fromEntries(P.flatMap(g=>g[1]).map(s=>[s[0],s[6]]));
 const KP='taxguide.dev.presets.v1',KC='taxguide.dev.current.v1';
 const ld=k=>{try{return JSON.parse(localStorage.getItem(k)||'null')}catch(e){return null}},sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -1655,6 +1671,12 @@ $('#devbtn').onclick=()=>{const h=$('#dev').hidden=!$('#dev').hidden;$('#devbtn'
 const RATE=[['1,400만원 이하','~1,400만',6,'과세표준의 6%','과세표준 × 6%'],['1,400만원 초과 ~ 5,000만원 이하','~5,000만',15,'84만원 + 1,400만원 초과액의 15%','과세표준 × 15% − 126만원'],['5,000만원 초과 ~ 8,800만원 이하','~8,800만',24,'624만원 + 5,000만원 초과액의 24%','과세표준 × 24% − 576만원'],['8,800만원 초과 ~ 1억5천만원 이하','~1억5천만',35,'1,536만원 + 8,800만원 초과액의 35%','과세표준 × 35% − 1,544만원'],['1억5천만원 초과 ~ 3억원 이하','~3억',38,'3,706만원 + 1억5천만원 초과액의 38%','과세표준 × 38% − 1,994만원'],['3억원 초과 ~ 5억원 이하','~5억',40,'9,406만원 + 3억원 초과액의 40%','과세표준 × 40% − 2,594만원'],['5억원 초과 ~ 10억원 이하','~10억',42,'1억7,406만원 + 5억원 초과액의 42%','과세표준 × 42% − 3,594만원'],['10억원 초과','10억 초과',45,'3억8,406만원 + 10억원 초과액의 45%','과세표준 × 45% − 6,594만원']];
 $('#rbars').innerHTML=RATE.map(r=>`<div class="rbar"><span>${r[1]}</span><i style="width:${r[2]/45*100}%"></i><b>${r[2]}%</b></div>`).join('');
 $('#ratetb').innerHTML=RATE.map(r=>`<tr><td>${r[0]}</td><td>${r[3]}</td><td>${r[4]}</td></tr>`).join('');
+/* 단계 바로가기: 지금 보고 있는 단계를 표시 */
+{const nav=document.querySelector('.subnav'),links=nav?[...nav.querySelectorAll('a[data-go]')]:[];let raf=0;
+ const spy=()=>{raf=0;if(!nav||nav.closest('[hidden]'))return;const lim=nav.getBoundingClientRect().bottom+40;let cur=links[0];
+   for(const a of links){const t=document.getElementById(a.dataset.go);if(t&&t.getBoundingClientRect().top<=lim)cur=a}
+   for(const a of links){const on=a===cur;if(on!==(a.getAttribute('aria-current')==='true')){a.setAttribute('aria-current',on);if(on)nav.scrollTo({left:a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2,behavior:'smooth'})}}};
+ document.addEventListener('scroll',()=>{if(!raf)raf=requestAnimationFrame(spy)},{passive:true,capture:true});addEventListener('hashchange',()=>setTimeout(spy,50));setTimeout(spy,0)}
 document.addEventListener('click',e=>{const g=e.target.closest('[data-go]');if(!g)return;e.preventDefault();const t=document.getElementById(g.dataset.go);if(t)t.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'start'})});
 if($('#tsbtn')){
 /* 사용자 글씨 크기: 모든 글자 크기에 --ts 배율을 곱함, 이 기기에 기억 */
